@@ -8,8 +8,7 @@ on:
         paths:
             - 'src/**'
             - 'docker/Dockerfile*'
-            # Re-run when this workflow or related CI changes (paths filter otherwise skips workflow-only edits)
-            - '.github/workflows/**'
+            # Run manually to validate workflow-only changes without publishing on unrelated CI edits.
 
 env:
     PROJECT_ID: charm-cloud-runner-prod

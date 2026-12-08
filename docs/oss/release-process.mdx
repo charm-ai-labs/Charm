@@ -25,8 +25,15 @@ The Python SDK package is published as `charmos` on PyPI.
 - `package-build`
 - `docs-validation`
 - `build-validation`
+- CrewAI and OpenClaw runtime image builds
 - `release-label`
 - TestPyPI publish for release candidates.
+
+## Runtime and Runner Releases
+
+The Core CI workflow builds the base, LangChain, CrewAI, and OpenClaw images so adapter-specific build failures are visible before a release. Publishing the SDK package to PyPI, publishing runtime images, and deploying the Runner API and Interactive Worker are separate workflows. Verify the runtime image build and the Runner deployment results separately when a change crosses these boundaries.
+
+The production runtime image workflow starts automatically for changes under `src/` or to runtime Dockerfiles. Workflow-only changes can be verified in CI. To publish runtime images after changing only the image workflow, run **Build Runtime Images (Production)** manually.
 
 ## Package Publishing
 

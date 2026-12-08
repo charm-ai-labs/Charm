@@ -191,3 +191,21 @@ jobs:
 
       - name: Build langchain runtime image
         run: docker build -f docker/Dockerfile.langchain -t charm-runner-langchain:ci .
+
+  additional-runtime-builds:
+    name: Build ${{ matrix.runtime }} runtime
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [crewai, openclaw]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build base runtime image
+        run: docker build -f docker/Dockerfile.base -t ucmind/charm-base:latest .
+
+      - name: Build adapter runtime image
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+        run: docker build -f "docker/Dockerfile.$RUNTIME" -t "charm-runner-$RUNTIME:ci" .
