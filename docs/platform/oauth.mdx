@@ -18,15 +18,20 @@ auth:
         - https://www.googleapis.com/auth/userinfo.email
 ```
 
-The provider `name` should match the integration key configured in the OAuth provider layer.
+The provider `name` must match the integration key configured in Nango. List the scopes the agent needs to perform its third-party actions.
 
 ## User Flow
 
-1. The Store reads `auth.providers` from the published version.
-2. If the user has not connected the provider, the Store opens an auth modal.
-3. The user completes OAuth.
-4. The runner fetches the provider token for that user.
-5. The token is injected into the agent runtime.
+1. Before a run, the Store or Mini Chat checks `auth.providers` for the selected agent version. If the user has rolled back in the Store, the check uses the installed version.
+2. Charm reuses a usable connection for the same Charm account and Nango integration key across agents. If the connection is missing or lacks a required scope, Charm asks the user to connect or grant the missing access.
+3. If Charm cannot reach Nango to verify the connection, the user can retry. If required scopes cannot be verified from the provider response, the run is blocked.
+4. The runner checks the connection and scopes again for the version it actually runs, then supplies the user's access token to the agent.
+
+### Manage Connected Apps
+
+On the Store website, select the chain-link icon next to Notifications to open **Connected apps**. The list shows connections for your signed-in Charm account. Select the unlink action next to an app and confirm to remove the shared connection.
+
+Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new runs from fetching the token for that connection. A token already passed to a running job can remain usable until it expires or the provider revokes it.
 
 ## Runtime Tokens
 
@@ -36,15 +41,19 @@ Provider access tokens are exposed as environment variables such as:
 - `GITHUB_ACCESS_TOKEN`
 - `SLACK_ACCESS_TOKEN`
 
-Do not print or store these tokens in agent output.
+The variable name is the uppercased integration key followed by `_ACCESS_TOKEN`. An access token can carry permissions granted to the shared connection beyond those the current agent requires. Keep tokens out of agent output, logs, and persistent state.
+
+`NANGO_SECRET_KEY` is a server-side credential for the Store and runner. Fly.io daemon jobs receive their user token in the job environment. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials) for details.
 
 ## Local Testing
 
-Use mock OAuth locally when you need to test token-dependent code without a full provider connection:
+Use mock OAuth in a local Docker run to test code that accepts fixture tokens:
 
 ```bash
-charm run . --json '{"message": "Test"}' --mock-oauth
+charm run . --json '{"message": "Test"}' --docker --mock-oauth
 ```
+
+The CLI supplies dummy variables such as `GOOGLE_OAUTH_TOKEN`, whereas the hosted runner supplies `GOOGLE_ACCESS_TOKEN`. Use a fixture under the hosted variable name when testing code that expects it. Verify actual provider access with a test account in staging.
 
 ## Production Notes
 

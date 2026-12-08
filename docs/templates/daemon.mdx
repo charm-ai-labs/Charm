@@ -41,6 +41,12 @@ runtime:
 3. A machine is created or reused in the configured Fly.io app.
 4. The daemon process starts and continues running until paused, restarted, or terminated.
 
+## OAuth Credentials
+
+Declare user-authorized integrations in `auth.providers`. The runner resolves access tokens for each job and passes them to the job process, so new machine configurations do not keep user OAuth tokens. When a job encounters a machine with credentials saved by the older runner, the runner removes those credentials from the machine configuration and restarts it before dispatching the job.
+
+Use a staging account to verify that the daemon can complete a provider operation using OAuth alone. Then disconnect in the Store and check that a later run requires reconnection. See [OAuth & Identity](/platform/oauth) for how disconnection affects tokens already in use.
+
 ## Auto-Recovery & Persistence
 
 **Fault Tolerance:** Daemon machines deployed on the cloud runner are equipped with automatic recovery capabilities. If the underlying Fly.io machine goes `offline` or is `stopped` due to infrastructure scaling or resource reassignment, the runner detects this state upon the next interaction and automatically issues a `restart` command to resurrect the container.
