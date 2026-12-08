@@ -9,7 +9,7 @@ import aiohttp
 
 from ...runner.protocol import sse_pack
 from .base import ExecutionBackend, RunConfig
-from .fly_api_client import FlyApiClient
+from .fly_api_client import FlyApiClient, machine_env
 
 logger = logging.getLogger("charm.runner.fly_io")
 
@@ -320,7 +320,9 @@ class FlyIoBackend(ExecutionBackend):
                         except Exception as e:
                             emit(json.dumps({"type":"error","content":"Bundle setup failed: "+str(e)}))
                             return
-                    env={**os.environ,**xenv,"CHARM_WORKSPACE_DIR":ws}
+                    base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and k!="NANGO_SECRET_KEY"}
+                    env={**base_env,**xenv,"CHARM_WORKSPACE_DIR":ws}
+                    env.pop("NANGO_SECRET_KEY",None)
                     upgrade_snap_ver=xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION","")
                     if upgrade_snap_ver:
                         import tarfile as _tarfile
@@ -756,8 +758,18 @@ class FlyIoBackend(ExecutionBackend):
                 yield sse_pack("error", "Daemon agent HTTP server did not become ready in time.")
                 return
 
+            legacy_credentials = False
+            if not machine_just_provisioned:
+                machine = await self.api.get_machine(session, machine_id)
+                if not machine or not isinstance(machine.get("config"), dict):
+                    yield sse_pack("error", "Could not verify daemon configuration. Please retry.")
+                    return
+                persisted = machine["config"].get("env") or {}
+                legacy_credentials = len(machine_env(persisted)) != len(persisted)
+
             needs_handler_refresh = bool(
-                config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH")
+                legacy_credentials
+                or config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH")
                 or config.env_vars.get("CHARM_UPGRADE_SNAPSHOT_VERSION")
             )
             skip_refresh_for_fresh_upgrade = bool(
@@ -963,7 +975,7 @@ class FlyIoBackend(ExecutionBackend):
             if k.startswith("ANTHROPIC_")
             or k.startswith("OPENAI_")
             or k.startswith("CHARM_")
-            or k.startswith("NANGO_")
+            or k.endswith("_ACCESS_TOKEN")
         }
 
         payload = {

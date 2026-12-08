@@ -7,6 +7,12 @@ logger = logging.getLogger("charm.runner.fly_api_client")
 FLY_API_BASE = "https://api.machines.dev/v1"
 
 
+def machine_env(env: dict[str, str]) -> dict[str, str]:
+    """OAuth credentials are job-scoped and must never persist in a Fly config."""
+    return {k: v for k, v in env.items() if not k.endswith("_ACCESS_TOKEN")
+            and k != "NANGO_SECRET_KEY"}
+
+
 def resolve_machine_image(machine: dict[str, Any]) -> Optional[str]:
     config = machine.get("config")
     if isinstance(config, dict):
@@ -147,8 +153,8 @@ class FlyApiClient:
             logger.error("[Fly.io] Machine %s is missing config.image; cannot update bootstrap", machine_id)
             return False
 
-        merged_env = dict(current_config.get("env") or {})
-        merged_env.update(env_vars)
+        merged_env = machine_env(current_config.get("env") or {})
+        merged_env.update(machine_env(env_vars))
         merged_env["CHARM_DAEMON_MODE"] = "true"
         merged_env["CHARM_BOOTSTRAP_SCRIPT"] = bootstrap_script
 
@@ -197,7 +203,7 @@ class FlyApiClient:
             "config": {
                 "image": config.image or "ucmind/runner-base:latest",
                 "env": {
-                        **config.env_vars,
+                        **machine_env(config.env_vars),
                         "CHARM_DAEMON_MODE": "true",
                         "CHARM_BOOTSTRAP_SCRIPT": bootstrap_script,
                     },

@@ -38,7 +38,7 @@ auth:
         - https://www.googleapis.com/auth/userinfo.profile
 ```
 
-When a user opens the agent, Charm Store checks whether the required provider connection exists. If not, it prompts the user to connect through OAuth.
+See [OAuth & Identity](/platform/oauth) for scope checks, connection reuse, and how users disconnect an app.
 
 ## Runtime Environment
 
@@ -48,16 +48,14 @@ After the user connects an account, the runner can inject provider tokens into t
 - `GITHUB_ACCESS_TOKEN`
 - `SLACK_ACCESS_TOKEN`
 
-The exact token name depends on the provider name.
+The exact token name depends on the provider name. For daemon agents, see [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
 
 ## Production Requirements
 
 OAuth requires both the Store and runner to use the same Nango environment:
 
-- `NEXT_PUBLIC_NANGO_HOST`
-- `NEXT_PUBLIC_NANGO_PUBLIC_KEY`
-- `NANGO_SERVER_URL`
-- `NANGO_SECRET_KEY`
+- Store OAuth flow uses `NEXT_PUBLIC_NANGO_HOST` and `NEXT_PUBLIC_NANGO_PUBLIC_KEY`.
+- Store and runner servers use `NANGO_SERVER_URL` and `NANGO_SECRET_KEY`. Keep the secret in those trusted services.
 
 Provider settings must also be configured in the provider dashboard, such as Google Cloud OAuth client settings for Google integrations.
 
@@ -71,7 +69,8 @@ charm push
 ## Testing Checklist
 
 - The agent version includes `auth.providers` in `charm.yaml`.
-- The Store shows the OAuth connection modal.
-- The provider redirects back successfully.
-- The runner logs show that the provider token was injected.
-- The agent handles missing or expired tokens gracefully.
+- With a staging account that has no connection, the Store opens the OAuth modal and the provider redirects back successfully.
+- A second agent using the same integration and scopes reuses the connection. A different Charm account has its own connection.
+- A connection missing a required scope prompts for more access. A temporary Nango failure prompts a retry.
+- The agent completes a test operation with its OAuth token. For Fly.io, run this check in daemon mode.
+- After disconnecting in **Connected apps**, a later run asks to reconnect.

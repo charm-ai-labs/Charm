@@ -63,9 +63,11 @@ Docker mode requires `charmos[runner]` and a running Docker daemon.
 For agents that require OAuth or skills, local mocks can speed up testing:
 
 ```bash
-charm run . --json '{"message": "Check my calendar"}' --mock-oauth
-charm run . --json '{"message": "Use a skill"}' --mock-skills
+charm run . --json '{"message": "Check my calendar"}' --docker --mock-oauth
+charm run . --json '{"message": "Use a skill"}' --docker --mock-skills
 ```
+
+See [OAuth local testing](/platform/oauth#local-testing) for the difference between CLI fixture variables and hosted access tokens.
 
 ## Debugging
 
