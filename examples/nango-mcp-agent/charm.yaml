@@ -1,0 +1,28 @@
+version: "0.4.2"
+persona:
+  name: "GitHub Connection Check"
+  version: "0.1.0"
+  description: "Connect GitHub and read a repository through a scoped managed OAuth tool."
+interface:
+  input:
+    type: object
+    properties:
+      repository:
+        type: string
+        default: "nangohq/nango"
+        description: "Repository to check, in owner/repository format."
+  output:
+    type: string
+runtime:
+  adapter:
+    type: custom
+    entry_point: src.main:agent
+  lifecycle: interactive
+  memory:
+    provider: local
+auth:
+  mode: mcp
+  providers:
+    - name: github
+      tools:
+        - get-repository

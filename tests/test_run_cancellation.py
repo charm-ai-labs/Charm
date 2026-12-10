@@ -137,3 +137,18 @@ def test_fly_daemon_cancel_requires_auth_and_stops_only_the_owned_job():
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGKILL)
             process.wait()
+
+
+def test_mcp_manifest_requires_explicit_tools_and_keeps_token_mode_compatible():
+    import pytest
+    from pydantic import ValidationError
+
+    from charm.contracts.uac import AuthConfig
+
+    assert AuthConfig(providers=[{"name": "google", "scopes": ["openid"]}]).mode == "tokens"
+    assert AuthConfig(mode="mcp", providers=[{"name": "github", "tools": ["get-repository"]}]).providers[0].tools == ["get-repository"]
+    for value in ({"mode": "mcp", "providers": [{"name": "github"}]},
+                  {"mode": "mcp", "providers": [{"name": "github", "scopes": ["repo"], "tools": ["get-repository"]}]},
+                  {"providers": [{"name": "github", "tools": ["get-repository"]}]}):
+        with pytest.raises(ValidationError):
+            AuthConfig(**value)

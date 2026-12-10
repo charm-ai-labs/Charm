@@ -25,13 +25,51 @@ The provider `name` must match the integration key configured in Nango. List the
 1. Before a run, the Store or Mini Chat checks `auth.providers` for the selected agent version. If the user has rolled back in the Store, the check uses the installed version.
 2. Charm reuses a usable connection for the same Charm account and Nango integration key across agents. If the connection is missing or lacks a required scope, Charm asks the user to connect or grant the missing access.
 3. If Charm cannot reach Nango to verify the connection, the user can retry. If required scopes cannot be verified from the provider response, the run is blocked.
-4. The runner checks the connection and scopes again for the version it actually runs, then supplies the user's access token to the agent.
+4. The runner checks the requirements again for the version it actually runs. In the default token mode, it checks scopes and supplies the user's access token. In managed MCP mode, it pins that user's connection and supplies a short-lived tool session.
 
 ### Manage Connected Apps
 
 On the Store website, select the chain-link icon next to Notifications to open **Connected apps**. The list shows connections for your signed-in Charm account. Select the unlink action next to an app and confirm to remove the shared connection.
 
 Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new runs from fetching the token for that connection. A token already passed to a running job can remain usable until it expires or the provider revokes it.
+
+## Managed OAuth Tools
+
+For managed integrations, an Agent can opt into MCP tools:
+
+```yaml
+auth:
+  mode: mcp
+  providers:
+    - name: github
+      tools:
+        - get-repository
+```
+
+The integration must be enabled by the platform operator. Each provider needs an explicit
+tool allowlist. Do not add OAuth `scopes` to MCP mode: managed apps use provider-approved
+fixed scopes, while the Agent's session restricts which tools it can call.
+
+The Runner creates a session for the authenticated user's connection and exposes
+`CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`. Connect with a Streamable HTTP MCP
+client, use the session token as bearer authentication, fetch tool definitions at runtime,
+and add those tools to your Agent's existing tools. Declaring MCP mode does not by itself
+add tool support to an arbitrary framework or Agent implementation.
+
+The Environment API key stays on the platform servers. Raw proxy access is disabled, and
+only the declared integrations and tools are available. Session credentials are scoped
+to one run and are not persisted in a daemon's machine configuration.
+
+Sessions expire after 15 minutes, including preparation. The Runner attempts early
+revocation after the run ends or Stop is acknowledged. Closing the browser does not
+revoke a session for work still running; expiry also bounds access when cleanup fails.
+Longer executions need session renewal, which this initial mode does not implement.
+Completed provider actions are not undone by Stop or revocation.
+
+See `examples/nango-mcp-agent` in the SDK repository for a read-only GitHub example.
+Existing Agents default to `mode: tokens` and keep their current behavior. Moving an
+integration to a different broker requires a new connection; grants do not automatically
+move between environments or broker instances.
 
 ## Runtime Tokens
 
@@ -57,4 +95,4 @@ The CLI supplies dummy variables such as `GOOGLE_OAUTH_TOKEN`, whereas the hoste
 
 ## Production Notes
 
-Production OAuth requires provider-side configuration, such as Google Cloud OAuth consent screen settings and redirect URIs.
+With your own OAuth application, production requires provider-side configuration such as consent screens, redirect URIs and distribution settings. Managed OAuth apps remove that registration work for supported integrations, with fixed permissions and provider-specific limitations. Validate real user consent and a tool call before making an integration available.

@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class StoreAssets(BaseModel):
@@ -240,12 +240,23 @@ class AuthProvider(BaseModel):
 
     name: str = Field(..., description="Provider name (e.g. 'google', 'github', 'twitter')")
     scopes: List[str] = Field(default_factory=list, description="List of required OAuth scopes")
+    tools: List[str] = Field(default_factory=list, description="Explicit Nango tool allowlist in MCP mode")
 
 
 class AuthConfig(BaseModel):
     """Global authentication requirements for the agent."""
 
     providers: List[AuthProvider] = Field(default_factory=list)
+    mode: Literal["tokens", "mcp"] = Field("tokens", description="Use access-token injection or scoped MCP tools")
+
+    @model_validator(mode="after")
+    def validate_tool_permissions(self) -> "AuthConfig":
+        if self.mode == "mcp":
+            if not self.providers or any(not provider.tools or provider.scopes for provider in self.providers):
+                raise ValueError("MCP mode requires providers with explicit tools, rather than OAuth scopes.")
+        elif any(provider.tools for provider in self.providers):
+            raise ValueError("Tool allowlists require auth.mode mcp.")
+        return self
 
 
 class CharmConfig(BaseModel):

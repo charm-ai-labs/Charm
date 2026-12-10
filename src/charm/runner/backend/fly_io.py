@@ -376,9 +376,10 @@ class FlyIoBackend(ExecutionBackend):
                         except Exception as e:
                             emit(json.dumps({"type":"error","content":"Bundle setup failed: "+str(e)}))
                             return
-                    base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and k!="NANGO_SECRET_KEY"}
+                    base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL","CHARM_NANGO_SESSION_TOKEN"}}
                     env={**base_env,**xenv,"CHARM_WORKSPACE_DIR":ws}
-                    env.pop("NANGO_SECRET_KEY",None)
+                    for key in list(env):
+                        if key.startswith("NANGO_"):env.pop(key,None)
                     upgrade_snap_ver=xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION","")
                     if upgrade_snap_ver:
                         import tarfile as _tarfile
