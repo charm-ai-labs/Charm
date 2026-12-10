@@ -13,7 +13,7 @@ def test_tokens_are_per_job_and_removed_from_existing_machine_configs():
         response = session.post.return_value.__aenter__.return_value
         response.status = 200
         response.json = AsyncMock(return_value={"id": "machine"})
-        config = SimpleNamespace(agent_id="agent", image="image", input_payload={}, timeout_seconds=10,
+        config = SimpleNamespace(agent_id="agent", run_id="test-run", image="image", input_payload={}, timeout_seconds=10,
                                  env_vars={"SLACK_ACCESS_TOKEN": "job-one", "NANGO_SECRET_KEY": "server-only",
                                            "CHARM_USER_ID": "alice"})
         await api.create_machine(session, config, None, "bootstrap")

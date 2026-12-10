@@ -119,3 +119,32 @@ Once merged, your runtime will instantly appear in the Charm Store for others to
 - [Extensibility Overview](/guides/extensibility)
 - [Custom Adapters](/guides/custom-adapters)
 - [Base Images](/platform/base-images)
+
+
+## Stopping an execution
+
+A Runner Stop request targets the current run, rather than stopping its entire service or
+persistent daemon. Docker stops the run's container, Cloud Run cancels the recorded job
+execution, and the Fly.io daemon terminates the process group for the authenticated job ID.
+The interactive worker also isolates each invocation in a process group so that a quiet
+Agent and its child processes can be terminated.
+
+The run stays `cancelling` until the execution ends, then becomes `cancelled`. Stop does
+not undo completed API calls, sent messages, or other external actions, and usage already
+incurred still applies. A stopped execution cannot be resumed. Closing a browser stream
+is distinct from requesting Stop; it is not a durable checkpoint or a pause operation.
+
+Custom execution backends should implement `ExecutionBackend.cancel(run_id)` and return
+`True` only after termination has been confirmed. The default returns `False`; an unsupported
+backend must not report a successful Stop. Shared cancellation monitoring requires the
+trusted run ID and Supabase client supplied by Runner.
+
+Pause/Resume requires an explicitly verified checkpoint-and-resume contract for that
+Agent and runtime. Existing input-waiting events or the presence of a checkpointer alone
+do not establish support for an arbitrary user-requested Pause. No manifest capability
+for generic Pause is introduced by this change.
+
+Deploy the updated SDK together with the Runner API and interactive worker before
+exposing Stop in clients. Existing Fly.io machines receive the updated daemon handler
+before their next job; applying that handler can restart the machine while retaining
+its workspace volume. Coordinate that rollout when an older job may still be active.

@@ -25,6 +25,7 @@ DAEMON_AGENT_PORT = 8000
 class FlyIoBackend(ExecutionBackend):
 
     def __init__(self):
+        self._running_jobs: dict[str, tuple[str, str]] = {}
         self.api_token = os.getenv("FLY_API_TOKEN")
         self.app_name = os.getenv("FLY_APP_NAME")
         self.region = os.getenv("FLY_REGION", "sjc")
@@ -82,11 +83,17 @@ class FlyIoBackend(ExecutionBackend):
         exec-replaces itself with it.  The server exposes:
           GET  /health  → {"status":"ok"}
           POST /job     → run openclaw agent, stream SSE back
+          POST /cancel  → stop one authenticated job without stopping the daemon
         """
         daemon_server_py = textwrap.dedent(r"""
-            import json,subprocess,os
-            from http.server import HTTPServer,BaseHTTPRequestHandler
-            SECRET=os.environ.get("RUNNER_DAEMON_SECRET","")
+            import json,subprocess,os,threading,signal
+            from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+            SECRET=os.environ.get("RUNNER_DAEMON_SECRET","") or os.environ.get("CHARM_INTERNAL_SECRET","")
+            JOB_LOCK=threading.Lock()
+            STATE_LOCK=threading.Lock()
+            ACTIVE={}
+            REGISTERED=set()
+            CANCELLED=set()
             def _resolve_snapshot_archive(snap_path,snap_url,snap_paths_json):
                 import json as _json,os as _os,urllib.request as _urlreq
                 paths=[]
@@ -191,6 +198,53 @@ class FlyIoBackend(ExecutionBackend):
                         self.send_response(404)
                         self.end_headers()
                 def do_POST(self):
+                    if self.path=="/cancel":
+                        if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
+                            self.send_response(401)
+                            self.end_headers()
+                            return
+                        try:
+                            p=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))))
+                            rid=p["run_id"]
+                        except Exception:
+                            self.send_response(400)
+                            self.end_headers()
+                            return
+                        with STATE_LOCK:
+                            known=rid in REGISTERED
+                            proc=ACTIVE.get(rid)
+                            if known:CANCELLED.add(rid)
+                        if not known:
+                            self.send_response(404)
+                            self.end_headers()
+                            return
+                        if proc:
+                            try:
+                                os.killpg(proc.pid,signal.SIGTERM)
+                                try:proc.wait(timeout=2)
+                                except subprocess.TimeoutExpired:
+                                    os.killpg(proc.pid,signal.SIGKILL)
+                                    proc.wait(timeout=5)
+                            except ProcessLookupError:pass
+                            try:os.killpg(proc.pid,signal.SIGKILL)
+                            except ProcessLookupError:pass
+                        stopped=proc is not None and proc.poll() is not None
+                        body=json.dumps({"status":"cancelled" if stopped else "cancelling"}).encode()
+                        self.send_response(200 if stopped else 202)
+                        self.send_header("Content-Type","application/json")
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    # Only control requests are concurrent; workspace jobs stay serialized.
+                    with JOB_LOCK:
+                        try:self._handle_post()
+                        finally:
+                            rid=getattr(self,"run_id",None)
+                            with STATE_LOCK:
+                                ACTIVE.pop(rid,None)
+                                REGISTERED.discard(rid)
+                                CANCELLED.discard(rid)
+                def _handle_post(self):
                     if self.path=="/restore":
                         if SECRET and self.headers.get("X-Daemon-Secret")!=SECRET:
                             self.send_response(401)
@@ -255,6 +309,8 @@ class FlyIoBackend(ExecutionBackend):
                         self.end_headers()
                         return
                     msg=p.get("message","")
+                    self.run_id=p.get("run_id","")
+                    with STATE_LOCK:REGISTERED.add(self.run_id)
                     ws=p.get("workspace","/workspace/agent_code")
                     agent=p.get("agent","main")
                     burl=p.get("bundle_url","")
@@ -380,8 +436,17 @@ class FlyIoBackend(ExecutionBackend):
                     try:
                         import re as _re
                         # Capture both stdout and stderr: openclaw --json writes output to stderr
-                        proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+                        with STATE_LOCK:
+                            if self.run_id in CANCELLED:
+                                emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                return
+                            proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,start_new_session=True)
+                            ACTIVE[self.run_id]=proc
                         stdout_data,stderr_data=proc.communicate()
+                        with STATE_LOCK:cancelled=self.run_id in CANCELLED
+                        if cancelled:
+                            emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                            return
                         # Parse the complete --json output and emit a final event
                         if proc.returncode==0:
                             parsed=False
@@ -407,7 +472,7 @@ class FlyIoBackend(ExecutionBackend):
                     except Exception as e:
                         emit(json.dumps({"type":"error","content":str(e)}))
             print("[Charm Daemon] Listening on :8000",flush=True)
-            HTTPServer(("0.0.0.0",8000),H).serve_forever()
+            ThreadingHTTPServer(("0.0.0.0",8000),H).serve_forever()
         """).strip()
 
         bash_script = (
@@ -759,6 +824,7 @@ class FlyIoBackend(ExecutionBackend):
                 return
 
             legacy_credentials = False
+            outdated_handler = False
             if not machine_just_provisioned:
                 machine = await self.api.get_machine(session, machine_id)
                 if not machine or not isinstance(machine.get("config"), dict):
@@ -766,9 +832,11 @@ class FlyIoBackend(ExecutionBackend):
                     return
                 persisted = machine["config"].get("env") or {}
                 legacy_credentials = len(machine_env(persisted)) != len(persisted)
+                outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script()
 
             needs_handler_refresh = bool(
                 legacy_credentials
+                or outdated_handler
                 or config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH")
                 or config.env_vars.get("CHARM_UPGRADE_SNAPSHOT_VERSION")
             )
@@ -818,7 +886,7 @@ class FlyIoBackend(ExecutionBackend):
         bootstrap = self._generate_bootstrap_script()
         # Only refresh bootstrap env keys — merging full rollback env can exceed Fly limits.
         env_overrides: dict[str, str] = {}
-        daemon_secret = os.getenv("RUNNER_DAEMON_SECRET", "").strip()
+        daemon_secret = (os.getenv("RUNNER_DAEMON_SECRET", "") or config.env_vars.get("CHARM_INTERNAL_SECRET", "")).strip()
         if daemon_secret:
             env_overrides["RUNNER_DAEMON_SECRET"] = daemon_secret
 
@@ -845,7 +913,7 @@ class FlyIoBackend(ExecutionBackend):
     ) -> AsyncGenerator[str, None]:
         """Stream SSE from POST /restore on the daemon machine."""
         url = f"https://{self.app_name}.fly.dev/restore"
-        secret = os.getenv("RUNNER_DAEMON_SECRET", "")
+        secret = os.getenv("RUNNER_DAEMON_SECRET", "") or config.env_vars.get("CHARM_INTERNAL_SECRET", "")
         headers = {
             "Content-Type": "application/json",
             "fly-force-instance-id": machine_id,
@@ -942,7 +1010,7 @@ class FlyIoBackend(ExecutionBackend):
     ) -> AsyncGenerator[str, None]:
         """POST the job to the daemon agent server and yield SSE events back."""
         url = f"https://{self.app_name}.fly.dev/job"
-        secret = os.getenv("RUNNER_DAEMON_SECRET", "")
+        secret = os.getenv("RUNNER_DAEMON_SECRET", "") or config.env_vars.get("CHARM_INTERNAL_SECRET", "")
         headers = {
             "Content-Type": "application/json",
             "fly-force-instance-id": machine_id,
@@ -979,6 +1047,7 @@ class FlyIoBackend(ExecutionBackend):
         }
 
         payload = {
+            "run_id": config.run_id,
             "message": message,
             "workspace": workspace,
             "agent": "main",
@@ -992,6 +1061,7 @@ class FlyIoBackend(ExecutionBackend):
             sock_connect=30,
         )
         try:
+            self._running_jobs[config.run_id] = (machine_id, secret)
             logger.info("[Fly.io] POST %s machine=%s rollback=%s", url, machine_id, bool(forward_env.get("CHARM_ROLLBACK_SNAPSHOT_PATH")))
             async with session.post(
                 url, headers=headers, json=payload, timeout=job_timeout
@@ -1016,6 +1086,24 @@ class FlyIoBackend(ExecutionBackend):
         except Exception as exc:
             logger.error("[Fly.io] Job dispatch error for machine %s: %s", machine_id, exc)
             yield sse_pack("error", f"Daemon dispatch error: {exc}")
+        finally:
+            self._running_jobs.pop(config.run_id, None)
+
+    async def cancel(self, run_id: str) -> bool:
+        target = self._running_jobs.get(run_id)
+        if target is None or not target[1]:
+            return False
+        machine_id, secret = target
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            async with session.post(
+                f"https://{self.app_name}.fly.dev/cancel",
+                headers={"fly-force-instance-id": machine_id, "X-Daemon-Secret": secret},
+                json={"run_id": run_id},
+            ) as response:
+                if response.status != 200:
+                    return False
+                data = await response.json()
+                return data.get("status") == "cancelled"
 
     async def cleanup(self, run_id: str):
         pass
