@@ -55,11 +55,26 @@ API-key and other credential-based integrations use the same Connect UI, but do 
 become OAuth flows. See the [full integration catalog](/references/integration-catalog)
 for setup classifications, tool availability, exact IDs and the verification boundary.
 
+Plain OAuth integrations without account-specific setup fields open the provider login
+directly from Charm. Credential-based and instance-specific integrations retain the
+complete Connect form, embedded in web clients rather than opened as a second browser
+window. Both paths verify the owned consent attempt before enabling execution.
+
+Charm's connection dialog and the provider's consent page have different branding.
+Nango-managed OAuth Apps keep Nango's identity on the provider consent page; changing
+that identity requires an operator-owned OAuth App. Branding the prebuilt Connect UI
+is a separate Nango plan feature, not a way to rename the provider's registered App.
+
 The Runner creates a session for the authenticated user's connection and exposes
 `CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`. Connect with a Streamable HTTP MCP
 client, use the session token as bearer authentication, fetch tool definitions at runtime,
 and add those tools to your Agent's existing tools. Declaring MCP mode does not by itself
 add tool support to an arbitrary framework or Agent implementation.
+
+The SDK requires the compatible MCP v1 maintenance line (`mcp>=1.30.0,<2`). Older
+inherited MCP versions can fail to import against current Pydantic and can lack the
+`streamable_http_client(..., http_client=...)` API. Runtime images must test those
+actual imports during build; a successful Connect does not verify runtime dependencies.
 
 The Environment API key stays on the platform servers. Raw proxy access is disabled, and
 only the declared integrations and tools are available. Session credentials are scoped

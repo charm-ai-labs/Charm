@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Require the compatible MCP v1 maintenance line (`>=1.30.0,<2`) so inherited older
+  installations cannot fail against current Pydantic or lack the Streamable HTTP
+  client API. Test real imports instead of only mocked connection results.
+
 - Expand managed connection discovery to the complete Nango catalog. Document OAuth,
   API-key and operator-setup paths separately, including the full dated inventory and
   actual verification limits. The CLI no longer warns merely because an integration

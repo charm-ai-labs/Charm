@@ -25,7 +25,7 @@ dependencies = [
     "pyperclip>=1.8.0",
     "google-cloud-run",
     "google-cloud-logging",
-    "mcp"
+    "mcp>=1.30.0,<2"
 ]
 
 [project.urls]
@@ -45,7 +45,7 @@ crewai = [
     "crewai",
 ]
 openclaw = [
-    "mcp",
+    "mcp>=1.30.0,<2",
 ]
 runner = [
     "docker>=7.0.0",

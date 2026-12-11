@@ -51,8 +51,9 @@ different auth paths. Do not silently substitute one for another.
 
 ## Connect and compatibility
 
-The hosted Nango Connect UI handles OAuth, API keys, Basic auth and provider-specific
-fields. In catalog mode, the first Connect creates a missing integration only when
+Plain OAuth opens the provider directly when no account-specific setup is needed.
+The complete Nango Connect form handles API keys, Basic auth and provider-specific
+fields inside web clients. In catalog mode, the first Connect creates a missing integration only when
 Nango classifies it as ready to use. Existing operator-configured integrations are
 reused and their credentials are never overwritten. Required platform setup is
 reported as unavailable rather than prompting an endless authorization loop.
