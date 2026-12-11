@@ -169,6 +169,14 @@ class RuntimeAdapter(BaseModel):
 
 class RuntimeCapabilities(BaseModel):
     """Capabilities declared by the agent/adapter."""
+    resume_input_key: Optional[str] = Field(
+        None,
+        min_length=1,
+        description=(
+            "A free-form string input that consumes conversation continuation context. "
+            "Declare only after verifying Stop followed by Resume does not blindly replay actions."
+        ),
+    )
     manages_own_history: bool = Field(
         False, 
         description="If True, the agent manages its own chat history (UI will hide thread switching)."
@@ -278,6 +286,13 @@ class CharmConfig(BaseModel):
     policies: Optional[Policies] = None
 
     workflow: Optional[Dict[str, Any]] = None
+
+    @model_validator(mode="after")
+    def validate_resume_input(self) -> "CharmConfig":
+        key = self.runtime.capabilities.resume_input_key if self.runtime.capabilities else None
+        if key and (key.startswith("__charm_") or self.interface.input.get("properties", {}).get(key, {}).get("type") != "string"):
+            raise ValueError("resume_input_key must name a public, free-form string input.")
+        return self
 
 
 def is_compatible(yaml_version: str, sdk_version: str) -> bool:
