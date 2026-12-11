@@ -21,6 +21,7 @@ class CharmCallbackHandler(_LCBase):  # type: ignore[misc]
 
     def __init__(self, shared_state: Optional[Dict[str, Any]] = None, telemetry_manager: Optional[TelemetryManager] = None):
         self.current_tool = None
+        self._resume_tools: Dict[str, str] = {}
         # Shared state allows the wrapper to know if tokens were streamed.
         self.shared_state = shared_state if shared_state is not None else {}
         self.telemetry = telemetry_manager or TelemetryManager()
@@ -29,16 +30,29 @@ class CharmCallbackHandler(_LCBase):  # type: ignore[misc]
         """Triggered when a tool starts executing."""
         tool_name = serialized.get("name", "Unknown Tool")
         self.current_tool = tool_name
+        from .io import CharmEmitter
+
+        call_id = str(kwargs.get("run_id", ""))
+        self._resume_tools[call_id] = tool_name
+        CharmEmitter.emit_tool_progress(tool_name, "started", call_id)
         self.telemetry.dispatch("on_tool_start", tool_name=tool_name, input_str=input_str)
 
     def on_tool_end(self, output: str, **kwargs: Any) -> Any:
         """Triggered when a tool finishes."""
         out_str = str(output)
+        from .io import CharmEmitter
+
+        call_id = str(kwargs.get("run_id", ""))
+        CharmEmitter.emit_tool_progress(self._resume_tools.pop(call_id, "Unknown"), "completed", call_id)
         self.telemetry.dispatch("on_tool_end", tool_name=self.current_tool or "Unknown", output=out_str)
         self.current_tool = None
 
     def on_tool_error(self, error: BaseException, **kwargs: Any) -> Any:
         """Triggered on tool failure."""
+        from .io import CharmEmitter
+
+        call_id = str(kwargs.get("run_id", ""))
+        CharmEmitter.emit_tool_progress(self._resume_tools.pop(call_id, "Unknown"), "failed", call_id)
         self.telemetry.dispatch("on_tool_error", tool_name=self.current_tool or "Unknown", error=error)
 
     def on_llm_new_token(self, token: str, **kwargs: Any) -> Any:

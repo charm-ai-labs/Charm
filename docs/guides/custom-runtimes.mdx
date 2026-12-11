@@ -119,3 +119,90 @@ Once merged, your runtime will instantly appear in the Charm Store for others to
 - [Extensibility Overview](/guides/extensibility)
 - [Custom Adapters](/guides/custom-adapters)
 - [Base Images](/platform/base-images)
+
+
+## Stopping an execution
+
+A Runner Stop request targets the current run, rather than stopping its entire service or
+persistent daemon. Docker stops the run's container, Cloud Run cancels the recorded job
+execution, and the Fly.io daemon terminates the process group for the authenticated job ID.
+The interactive worker also isolates each invocation in a process group so that a quiet
+Agent and its child processes can be terminated.
+
+The run stays `cancelling` until the execution ends, then becomes `cancelled`. Stop does
+not undo completed API calls, sent messages, or other external actions, and usage already
+incurred still applies. The stopped process cannot be restarted. Conversation Resume can
+create a new continuation of its task as described below. Closing a browser stream
+is distinct from requesting Stop; it is not a durable checkpoint or a pause operation.
+
+Custom execution backends should implement `ExecutionBackend.cancel(run_id)` and return
+`True` only after termination has been confirmed. The default returns `False`; an unsupported
+backend must not report a successful Stop. Shared cancellation monitoring requires the
+trusted run ID and Supabase client supplied by Runner.
+
+Generic process Pause remains separate and requires a verified checkpoint-and-resume
+contract. Existing input-waiting events or the presence of a checkpointer alone do not
+establish support for arbitrary manual Pause.
+
+Deploy the updated SDK together with the Runner API and interactive worker before
+exposing Stop in clients. Existing Fly.io machines receive the updated daemon handler
+before their next job; applying that handler can restart the machine while retaining
+its workspace volume. Coordinate that rollout when an older job may still be active.
+
+## Conversation Resume
+
+Resume continues an interrupted task in the same conversation using a new execution.
+It is not a process snapshot or a promise that arbitrary tools execute exactly once.
+The original run stays cancelled and retains its usage; the continuation gets its own
+run ID, accounting, Stop control, and fresh integration credentials.
+
+An Agent of any framework can opt into the common contract:
+
+```yaml
+interface:
+  input:
+    type: object
+    properties:
+      input:
+        type: string
+        description: A free-form task or conversation instruction
+  output:
+    type: string
+runtime:
+  adapter:
+    type: custom
+    entry_point: src.main:run
+  capabilities:
+    resume_input_key: input
+```
+
+The declared field must actually accept free-form instructions and consume the supplied
+records. Do not opt in a repository ID, URL, enum, filename, or another fixed-format
+parameter merely because its JSON Schema type is `string`.
+
+Runner verifies ownership, the stopped status and the latest execution in the thread.
+It pins the original Agent version, restores owned uploads with new signed URLs, and
+loads recent conversation messages, observed tool metadata and the partial answer.
+The selected prompt field receives an instruction to continue plus these JSON records;
+other original input fields remain unchanged. Runtime images therefore receive the
+continuation instruction even if they have an older SDK. The matching Runner SDK is
+required to normalize the request before dispatch. A direct SDK caller can supply the
+same version-1 `__charm_resume__` envelope to `CharmWrapper`.
+
+Records can be incomplete: tool metadata omits arguments and results, some tools do
+not emit callbacks, and a stopped request may already have changed an external service.
+Agents must check persisted artifacts and provider state before repeating side effects,
+and ask the user when an outcome cannot be established. A partially generated answer is
+not proof that a write failed. Resume does not grant additional permissions.
+
+Verify Stop → Resume → completion, repeated Stop/Resume, browser refresh, and external
+write handling before publishing the capability. Fixed-argument scripts that ignore
+continuation context retain normal Run and Stop; clients must not advertise a false
+Resume by blindly submitting the original arguments again.
+
+Roll out the private `run_resume_contexts` migration, the matching SDK and Runner API,
+the interactive worker, and then Store clients. The context table is server-only with
+RLS enabled; it stores owned attachment paths and user credential names, never platform
+keys, user credential values, or signed attachment tokens. User-supplied runtime keys
+must be provided again when needed. Ordinary runs still execute if Resume registration
+is unavailable; they do not gain a Resume button.

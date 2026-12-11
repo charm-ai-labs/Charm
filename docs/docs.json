@@ -176,7 +176,8 @@
                             "references/overview",
                             "references/sdk",
                             "references/api",
-                            "references/manifest"
+                            "references/manifest",
+                            "references/integration-catalog"
                         ]
                     },
                     {

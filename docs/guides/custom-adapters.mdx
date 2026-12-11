@@ -108,6 +108,8 @@ runtime:
   # Optional: Declare capabilities if your adapter manages its own memory/sessions
   capabilities:
     manages_own_history: false  # Set to true for self-managing agents (e.g. MemGPT, continuous daemons)
+    # Opt in only after verifying this free-form input consumes continuation records.
+    # resume_input_key: input
 ```
 
 ### 5. Self-Managing History & Stateful Agents (Capabilities)

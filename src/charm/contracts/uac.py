@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class StoreAssets(BaseModel):
@@ -169,6 +169,14 @@ class RuntimeAdapter(BaseModel):
 
 class RuntimeCapabilities(BaseModel):
     """Capabilities declared by the agent/adapter."""
+    resume_input_key: Optional[str] = Field(
+        None,
+        min_length=1,
+        description=(
+            "A free-form string input that consumes conversation continuation context. "
+            "Declare only after verifying Stop followed by Resume does not blindly replay actions."
+        ),
+    )
     manages_own_history: bool = Field(
         False, 
         description="If True, the agent manages its own chat history (UI will hide thread switching)."
@@ -240,12 +248,23 @@ class AuthProvider(BaseModel):
 
     name: str = Field(..., description="Provider name (e.g. 'google', 'github', 'twitter')")
     scopes: List[str] = Field(default_factory=list, description="List of required OAuth scopes")
+    tools: List[str] = Field(default_factory=list, description="Explicit Nango tool allowlist in MCP mode")
 
 
 class AuthConfig(BaseModel):
     """Global authentication requirements for the agent."""
 
     providers: List[AuthProvider] = Field(default_factory=list)
+    mode: Literal["tokens", "mcp"] = Field("tokens", description="Use access-token injection or scoped MCP tools")
+
+    @model_validator(mode="after")
+    def validate_tool_permissions(self) -> "AuthConfig":
+        if self.mode == "mcp":
+            if not self.providers or any(not provider.tools or provider.scopes for provider in self.providers):
+                raise ValueError("MCP mode requires providers with explicit tools, rather than OAuth scopes.")
+        elif any(provider.tools for provider in self.providers):
+            raise ValueError("Tool allowlists require auth.mode mcp.")
+        return self
 
 
 class CharmConfig(BaseModel):
@@ -267,6 +286,13 @@ class CharmConfig(BaseModel):
     policies: Optional[Policies] = None
 
     workflow: Optional[Dict[str, Any]] = None
+
+    @model_validator(mode="after")
+    def validate_resume_input(self) -> "CharmConfig":
+        key = self.runtime.capabilities.resume_input_key if self.runtime.capabilities else None
+        if key and (key.startswith("__charm_") or self.interface.input.get("properties", {}).get(key, {}).get("type") != "string"):
+            raise ValueError("resume_input_key must name a public, free-form string input.")
+        return self
 
 
 def is_compatible(yaml_version: str, sdk_version: str) -> bool:

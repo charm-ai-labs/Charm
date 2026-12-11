@@ -4,10 +4,12 @@ import os
 import shutil
 import tempfile
 import time
+import uuid
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from .backend.base import RunConfig
 from .backend.docker import DockerBackend
+from .cancellation import stream_with_cancellation
 from .protocol import sse_pack
 from .script_builder import BashScriptBuilder
 
@@ -149,7 +151,7 @@ class CharmDockerExecutor:
     ) -> AsyncGenerator[str, None]:
         skills = skills or []
         run_timestamp = int(time.time())
-        run_id = f"{agent_id}_{run_timestamp}"
+        run_id = env_vars.get("CHARM_RUN_ID") or f"{agent_id}_{run_timestamp}_{uuid.uuid4().hex[:8]}"
         host_artifact_path = os.path.join(HOST_ARTIFACTS_ROOT, run_id)
         os.makedirs(host_artifact_path, exist_ok=True)
 
@@ -282,7 +284,7 @@ class CharmDockerExecutor:
         )
 
         try:
-            async for log in backend.stream_logs(config):
+            async for log in stream_with_cancellation(backend, config):
                 if "internal_artifact_found" in log:
                     yield log
                     continue
