@@ -33,7 +33,7 @@ On the Store website, select the chain-link icon next to Notifications to open *
 
 Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new runs from fetching the token for that connection. A token already passed to a running job can remain usable until it expires or the provider revokes it.
 
-## Managed OAuth Tools
+## Managed Connections and Tools
 
 For managed integrations, an Agent can opt into MCP tools:
 
@@ -46,9 +46,14 @@ auth:
         - get-repository
 ```
 
-The integration must be enabled by the platform operator. Each provider needs an explicit
-tool allowlist. Do not add OAuth `scopes` to MCP mode: managed apps use provider-approved
-fixed scopes, while the Agent's session restricts which tools it can call.
+The integration must be available in the target environment. With catalog mode enabled,
+the first Connect can provision integrations that Nango marks ready to use. Integrations
+requiring operator credentials remain unavailable until that setup is complete. Each
+provider needs an explicit tool allowlist. Do not add OAuth `scopes` to MCP mode: the
+configured OAuth App controls provider grants, while the Agent's session restricts tools.
+API-key and other credential-based integrations use the same Connect UI, but do not
+become OAuth flows. See the [full integration catalog](/references/integration-catalog)
+for setup classifications, tool availability, exact IDs and the verification boundary.
 
 The Runner creates a session for the authenticated user's connection and exposes
 `CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`. Connect with a Streamable HTTP MCP

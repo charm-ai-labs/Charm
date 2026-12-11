@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Expand managed connection discovery to the complete Nango catalog. Document OAuth,
+  API-key and operator-setup paths separately, including the full dated inventory and
+  actual verification limits. The CLI no longer warns merely because an integration
+  is outside its former six-provider list. Existing token-mode behavior is retained.
+
 - Add a framework-independent conversation Resume contract through
   `runtime.capabilities.resume_input_key`. The SDK and Runner normalize original task,
   recent conversation, partial output and interruption records into that verified

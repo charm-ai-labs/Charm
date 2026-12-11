@@ -1,0 +1,34 @@
+{
+  "checked_at": "2026-12-11T13:58:00.706871+00:00",
+  "providers": 1696,
+  "setup": {
+    "none": 1282,
+    "required": 315,
+    "nango-managed-app": 99
+  },
+  "auth_modes": {
+    "API_KEY": 837,
+    "OAUTH2_CC": 134,
+    "TWO_STEP": 84,
+    "BASIC": 167,
+    "OAUTH2": 392,
+    "MCP_OAUTH2": 58,
+    "MCP_OAUTH2_GENERIC": 4,
+    "JWT": 5,
+    "AWS_SIGV4": 1,
+    "BILL": 2,
+    "INSTALL_PLUGIN": 1,
+    "OAUTH1": 5,
+    "SIGNATURE": 1,
+    "APP": 1,
+    "CUSTOM": 1,
+    "TBA": 1,
+    "NONE": 2
+  },
+  "with_prebuilt_tools": 503,
+  "connect_checks": {
+    "connect_session_verified": 11,
+    "platform_setup_required": 2
+  },
+  "user_consent": "Protocol checks are not end-user consent or successful provider operations."
+}

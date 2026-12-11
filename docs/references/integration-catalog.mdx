@@ -1,0 +1,78 @@
+---
+title: Integration Catalog
+description: Choose a third-party integration, understand its setup requirements, and declare its tools.
+---
+
+Charm's managed connection path uses the Nango catalog instead of a fixed list of
+App names. An Agent declares integration IDs and exact tools in `auth.mode: mcp`;
+the Store handles Connect and the Runner creates a session scoped to the current
+user's connections and declared tools. See [OAuth & Identity](/platform/oauth).
+
+## Catalog coverage
+
+The full inventory checked on **December 11, 2026** contains **1,696 provider
+entries**, including authentication variants of the same service:
+
+| Nango setup classification | Entries | What it means |
+| --- | ---: | --- |
+| `nango-managed-app` | 99 | Nango supplies the OAuth App; users authorize through Connect. |
+| `none` | 1,282 | No platform setup is required. Users may still need to enter their API key, credentials or instance details. This does not mean OAuth or one-click consent. |
+| `required` | 315 | The platform operator must configure its OAuth App or integration settings first. Users should not be asked to register a developer App. |
+
+[Download the complete inventory](/assets/nango-integrations.csv) or its
+[machine-readable summary](/assets/nango-integrations.summary.json). Every entry
+includes its auth mode, setup class, prebuilt tool count and protocol-check result.
+The snapshot is not a guarantee that a provider will approve a particular user,
+workspace, requested permission or account plan.
+
+**503 entries have prebuilt tools.** Other entries can support connection setup
+without offering a ready-made tool. They require custom tools or a supported remote
+MCP server before an Agent can perform an operation. A successful authorization
+alone does not establish that an Agent can execute its intended task.
+
+## Find integration IDs and tools
+
+When catalog mode is enabled, authenticated Charm users can inspect the same catalog
+through server routes; no Nango management credential is needed in the browser:
+
+- `GET /api/integrations/catalog?search=slack&page=0&limit=100`
+- `GET /api/integrations/catalog?provider=slack`
+- `GET /api/integrations/catalog?provider=slack&tools=1&page=0&limit=100`
+
+Send the signed-in user's bearer token. List responses include pagination; continue
+until all entries have been read. Use the exact integration ID and tool names in
+the manifest. The CLI accepts valid integration IDs without a six-provider allowlist;
+the target environment and Nango validate availability and actual tool definitions.
+
+`google`, `google-mail`, and `google-calendar` are different integrations. In this
+snapshot, the latter two have managed OAuth Apps, while `google` requires the
+operator's configuration. `stripe` (Connect OAuth) and `stripe-api-key` are also
+different auth paths. Do not silently substitute one for another.
+
+## Connect and compatibility
+
+The hosted Nango Connect UI handles OAuth, API keys, Basic auth and provider-specific
+fields. In catalog mode, the first Connect creates a missing integration only when
+Nango classifies it as ready to use. Existing operator-configured integrations are
+reused and their credentials are never overwritten. Required platform setup is
+reported as unavailable rather than prompting an endless authorization loop.
+
+Catalog mode expands MCP Agents. Existing token-mode Agents keep their broker and
+scope checks unless the operator explicitly migrates their integration. Connections
+are not copied between brokers; a newly selected broker requires new user consent.
+Connected apps lists owned connections across both paths, and its global Disconnect
+removes grants for that integration on both paths. It does not undo completed
+provider actions or promise immediate invalidation of exported access tokens.
+
+## Verification boundary
+
+The inventory was reconciled with Nango's entire provider registry. The full
+1,696-entry fixture is checked against routing and setup handling. Live Connect
+session creation passed for 11 representative integrations across OAuth, API-key,
+Basic, client-credential, two-step and remote MCP paths; two additional checks
+correctly identified missing platform setup. Those are protocol checks, **not
+1,696 completed user consent flows or successful third-party operations**.
+
+Before advertising an App as verified, test normal user consent, a real permitted
+operation, connection reuse, invalid credentials, reconnect and Disconnect in the
+target environment. Provider workspace policies and account restrictions still apply.
