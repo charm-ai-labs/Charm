@@ -21,3 +21,8 @@ Run in Store, connect GitHub, and submit `nangohq/nango`. Confirm the success re
 refresh and reuse the connection, then disconnect it from Connected apps and run again.
 The next run should prompt for authorization. Private repositories may also require
 organization approval or additional provider permissions.
+
+The Store presents interactive input as chat. A greeting such as `hi` checks the default
+public repository `nangohq/nango`; a valid `owner/repository` checks that repository.
+Every success reply follows a real tool call and names the repository that was read.
+Provider/session errors still fail the run; input handling never converts them to success.

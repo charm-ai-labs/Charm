@@ -1,7 +1,7 @@
 version: "0.4.2"
 persona:
   name: "GitHub Connection Check"
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Connect GitHub and read a repository through a scoped managed OAuth tool."
 interface:
   input:
@@ -10,7 +10,7 @@ interface:
       repository:
         type: string
         default: "nangohq/nango"
-        description: "Repository to check, in owner/repository format."
+        description: "Enter owner/repository, or send a message to check the default public repository."
   output:
     type: string
 runtime:

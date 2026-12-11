@@ -4,12 +4,12 @@ import asyncio
 import os
 import re
 
-import httpx
-from mcp import ClientSession
-from mcp.client.streamable_http import streamable_http_client
-
 
 async def check_repository(repository: str) -> str:
+    import httpx
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Enter a repository as owner/repository.")
     url = os.environ.get("CHARM_NANGO_MCP_URL")
@@ -39,6 +39,9 @@ async def check_repository(repository: str) -> str:
 class Agent:
     def invoke(self, inputs: dict, **_) -> str:
         repository = str(inputs.get("repository") or "nangohq/nango").strip()
+        # Store presents this check as chat: greetings should still perform a real check.
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+            repository = "nangohq/nango"
         return asyncio.run(check_repository(repository))
 
 
