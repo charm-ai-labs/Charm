@@ -70,6 +70,10 @@ The platform Bot token stays on Runner. Message-content access can require Disco
 approval. These flows need real installation and channel-operation acceptance. GitHub OAuth and GitHub App installation permissions require distinct operator
 setup; a GitHub App cutover must verify installation token handling before activation.
 
+The initial GitHub issue-write tool requests `public_repo` rather than automatically
+requesting broad private repository access. Private resources still require an applicable
+provider grant; an Agent's tool declaration cannot grant repository access by itself.
+
 Existing token-mode Agents retain their declared token contract. To adopt scoped tools,
 update their code to use the MCP endpoint and declare tool allowlists, then publish a new
 version. A successful OAuth login does not certify provider operations or framework support.
