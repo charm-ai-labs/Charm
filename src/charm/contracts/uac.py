@@ -248,7 +248,7 @@ class AuthProvider(BaseModel):
 
     name: str = Field(..., description="Provider name (e.g. 'google', 'github', 'twitter')")
     scopes: List[str] = Field(default_factory=list, description="List of required OAuth scopes")
-    tools: List[str] = Field(default_factory=list, description="Explicit Nango tool allowlist in MCP mode")
+    tools: List[str] = Field(default_factory=list, description="Explicit platform tool allowlist in MCP mode")
 
 
 class AuthConfig(BaseModel):

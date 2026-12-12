@@ -33,6 +33,47 @@ On the Store website, select the chain-link icon next to Notifications to open *
 
 Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new runs from fetching the token for that connection. A token already passed to a running job can remain usable until it expires or the provider revokes it.
 
+## Self-hosted connections and scoped tools
+
+A platform configured for self-hosted integrations uses operator-owned OAuth Apps and
+its own Nango instance. MCP Agents declare the same `auth.mode: mcp`, provider IDs and
+explicit tool names shown below. The platform derives provider scopes from its reviewed
+tool registry and the exact published Agent version. Developers select tools rather than
+supplying arbitrary OAuth scopes or HTTP destinations.
+
+The first implementation covers `google`, `slack`, `github`, `notion` and `discord`.
+Use `GET /api/integrations/catalog?provider=github&tools=1` with your signed-in bearer
+token to discover the enabled tools. Availability depends on the target deployment and
+operator App configuration. The dated Nango Cloud inventory describes a different catalog.
+
+Before execution, users see the operations this Agent requests and approve them. Approvals
+are bound to the user, Agent version and exact tool policy. Adding tools requires another
+approval. Connections remain reusable across Agents, while each Agent has its own tool
+approval. The third-party consent page may grant broader capabilities than one tool needs;
+the platform enforces the Agent's narrower tool allowlist on every request.
+
+Agents use the same Streamable HTTP client and session environment variables described
+below. Provider tokens stay on the platform. Sessions use opaque random credentials,
+stored only as hashes, and are bound to the run, owner, selected connections and tools.
+Ended/stopping runs, expired or revoked sessions and disconnected grants reject new
+operations. Already-started provider requests can finish. Writes have no automatic retries.
+Sessions currently last 15 minutes; long-running Agents must finish their integration work
+within that lifetime. Stop and Resume create separate execution credentials.
+
+The initial tool catalog includes Gmail read/send, Calendar list/read/create, Slack
+workspace/channel reads and posting, GitHub repository/issue reads and issue creation,
+Notion identity/search/page/block reads and page creation, and Discord identity/server-list
+reads, plus installed Discord Bot channel lists, message reads and posting. Bot
+operations require a verified server installation and current server-management authority.
+Users select the server during Discord consent; each channel must belong to that server.
+The platform Bot token stays on Runner. Message-content access can require Discord intent
+approval. These flows need real installation and channel-operation acceptance. GitHub OAuth and GitHub App installation permissions require distinct operator
+setup; a GitHub App cutover must verify installation token handling before activation.
+
+Existing token-mode Agents retain their declared token contract. To adopt scoped tools,
+update their code to use the MCP endpoint and declare tool allowlists, then publish a new
+version. A successful OAuth login does not certify provider operations or framework support.
+
 ## Managed Connections and Tools
 
 For managed integrations, an Agent can opt into MCP tools:

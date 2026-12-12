@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Document self-hosted scoped MCP tools, per-Agent permission approval, five-provider
+  operation coverage, session boundaries and migration from token-mode Agents. The
+  existing MCP manifest and client contract also work with the self-hosted endpoint.
+
 - Require the compatible MCP v1 maintenance line (`>=1.30.0,<2`) so inherited older
   installations cannot fail against current Pydantic or lack the Streamable HTTP
   client API. Test real imports instead of only mocked connection results.

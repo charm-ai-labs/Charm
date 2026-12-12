@@ -15,7 +15,7 @@ async def check_repository(repository: str) -> str:
     url = os.environ.get("CHARM_NANGO_MCP_URL")
     token = os.environ.get("CHARM_NANGO_SESSION_TOKEN")
     if not url or not token:
-        raise RuntimeError("Run this Agent through a Runner configured for managed MCP integrations.")
+        raise RuntimeError("Run this Agent through a Runner configured for scoped MCP integrations.")
     owner, repo = repository.split("/", 1)
     async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=httpx.Timeout(20, read=90)) as http:
         async with streamable_http_client(url, http_client=http) as streams:
