@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Require patched certifi, AnyIO and PyJWT versions for TLS trust/hostname validation
+  and asymmetric-key validation in authentication dependencies.
+
 - Document self-hosted scoped MCP tools, per-Agent permission approval, five-provider
   operation coverage, session boundaries and migration from token-mode Agents. The
   existing MCP manifest and client contract also work with the self-hosted endpoint.
