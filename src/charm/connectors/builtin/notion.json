@@ -1,0 +1,189 @@
+{
+  "schema_version": "1",
+  "id": "notion",
+  "version": "1.0.0",
+  "display_name": "Notion",
+  "origins": [
+    "https://api.notion.com"
+  ],
+  "oauth": {
+    "provider": "notion"
+  },
+  "tools": [
+    {
+      "name": "get-bot-user",
+      "description": "Read the connected Notion integration identity.",
+      "method": "GET",
+      "url": "https://api.notion.com/v1/users/me",
+      "scopes": [],
+      "properties": {},
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "search",
+      "description": "Search pages shared with this Notion connection.",
+      "method": "POST",
+      "url": "https://api.notion.com/v1/search",
+      "scopes": [],
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "start_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "body": true,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "get-page",
+      "description": "Read a page shared with this Notion connection.",
+      "method": "GET",
+      "url": "https://api.notion.com/v1/pages/{page_id}",
+      "scopes": [],
+      "properties": {
+        "page_id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        }
+      },
+      "required": [
+        "page_id"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-block-children",
+      "description": "Read blocks shared with this Notion connection.",
+      "method": "GET",
+      "url": "https://api.notion.com/v1/blocks/{block_id}/children",
+      "scopes": [],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "start_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "block_id"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "create-page",
+      "description": "Create a titled child page under a page shared with the connection.",
+      "method": "POST",
+      "url": "https://api.notion.com/v1/pages",
+      "scopes": [],
+      "properties": {
+        "parent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "page_id": {
+              "type": "string",
+              "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+            }
+          },
+          "required": [
+            "page_id"
+          ]
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "title"
+              ],
+              "properties": {
+                "type": {
+                  "const": "title"
+                },
+                "title": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "text"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "text"
+                      },
+                      "text": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "content": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          }
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "parent",
+        "properties"
+      ],
+      "body": true,
+      "bot": false,
+      "read_only": false
+    }
+  ],
+  "headers": {
+    "Notion-Version": "2025-09-03"
+  },
+  "logo_png": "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"
+}

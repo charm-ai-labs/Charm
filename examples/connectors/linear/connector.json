@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "id": "linear",
+  "version": "1.0.0",
+  "display_name": "Linear",
+  "description": "Read the connected Linear user's ID and name through a fixed GraphQL query.",
+  "origins": ["https://api.linear.app"],
+  "oauth": {"provider": "linear"},
+  "response_check": {"error_field": "errors"},
+  "tools": [{
+    "name": "get-viewer",
+    "description": "Read the connected Linear user's ID and name.",
+    "method": "POST",
+    "url": "https://api.linear.app/graphql",
+    "scopes": ["read"],
+    "body": true,
+    "read_only": true,
+    "properties": {},
+    "body_defaults": {"query": "query CharmViewer { viewer { id name } }"}
+  }]
+}

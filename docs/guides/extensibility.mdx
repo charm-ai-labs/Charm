@@ -15,6 +15,7 @@ Use this page to pick the right path before you start building.
 | [Custom runtime only](/guides/custom-runtimes) | `runtime.custom_image` in YAML | Agent container | **Yes** | No |
 | [Telemetry exporter](/guides/telemetry-exporters) | `charm.telemetry` entry point | Agent container | **Typically No** (dynamic install) | No |
 | [Memory backend](/guides/state-and-memory) | `charm.memory` entry point | Agent container | **Typically No** (dynamic install) | No |
+| [OAuth Connector](/guides/connectors) | Reviewed JSON package | Platform broker | No | No; operator install/API redeploy required |
 | [Input form widgets](/guides/interface) | `interface.ui` in YAML | Store UI | No | **Typically No** (dynamic ESM install) |
 | [Output renderers](/guides/output-renderers) | `_charm_render_type` in agent output | Store UI | No | **Typically No** (dynamic ESM install) |
 | [Starter templates](/guides/community-templates) | PR to `charm-community-plugin` | `charm init` | No | No (manifest merge) |

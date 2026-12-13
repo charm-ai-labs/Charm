@@ -1,0 +1,245 @@
+{
+  "schema_version": "1",
+  "id": "google",
+  "version": "1.0.0",
+  "display_name": "Google",
+  "origins": [
+    "https://gmail.googleapis.com",
+    "https://www.googleapis.com"
+  ],
+  "oauth": {
+    "provider": "google",
+    "scope_implications": {
+      "https://www.googleapis.com/auth/calendar": [
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "get-profile",
+      "description": "Read the connected Gmail account profile.",
+      "method": "GET",
+      "url": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "properties": {},
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-messages",
+      "description": "List message IDs in the connected mailbox.",
+      "method": "GET",
+      "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "maxResults": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "pageToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "get-message",
+      "description": "Read one message in the connected mailbox.",
+      "method": "GET",
+      "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/{id}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "send-message",
+      "description": "Send a base64url RFC 2822 message from the connected mailbox.",
+      "method": "POST",
+      "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.send"
+      ],
+      "properties": {
+        "raw": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+=*$",
+          "maxLength": 100000
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "body": true,
+      "bot": false,
+      "read_only": false
+    },
+    {
+      "name": "list-calendar-list",
+      "description": "List the connected user's calendars.",
+      "method": "GET",
+      "url": "https://www.googleapis.com/calendar/v3/users/me/calendarList",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "properties": {
+        "maxResults": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "pageToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-events",
+      "description": "Read events from a calendar the user can access.",
+      "method": "GET",
+      "url": "https://www.googleapis.com/calendar/v3/calendars/{calendarId}/events",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "properties": {
+        "calendarId": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "maxResults": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "pageToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "timeMin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "timeMax": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "calendarId"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "create-event",
+      "description": "Create a calendar event without sending invitations.",
+      "method": "POST",
+      "url": "https://www.googleapis.com/calendar/v3/calendars/{calendarId}/events",
+      "scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "properties": {
+        "calendarId": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dateTime"
+          ],
+          "properties": {
+            "dateTime": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        },
+        "end": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dateTime"
+          ],
+          "properties": {
+            "dateTime": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        }
+      },
+      "required": [
+        "calendarId",
+        "summary",
+        "start",
+        "end"
+      ],
+      "body": true,
+      "bot": false,
+      "read_only": false
+    }
+  ],
+  "logo_png": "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"
+}

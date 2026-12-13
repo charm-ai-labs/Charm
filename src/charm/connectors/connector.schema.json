@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "display_name", "origins", "oauth", "tools"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "maxLength": 64},
+    "display_name": {"type": "string", "minLength": 1, "maxLength": 80},
+    "description": {"type": "string", "maxLength": 1000},
+    "response_check": {"type": "object", "additionalProperties": false, "properties": {
+      "success_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+      "error_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"}
+    }},
+    "logo_png": {"type": "string", "maxLength": 140000},
+    "origins": {"type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true, "items": {"type": "string", "maxLength": 255}},
+    "headers": {"type": "object", "maxProperties": 5, "additionalProperties": {"type": "string", "maxLength": 200, "pattern": "^[^\\r\\n]+$"}},
+    "oauth": {"type": "object", "additionalProperties": false, "required": ["provider"], "properties": {
+      "provider": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+      "authorization_params": {"type": "object", "maxProperties": 10, "additionalProperties": {"type": "string", "maxLength": 255}},
+      "scope_implications": {"type": "object", "maxProperties": 100, "additionalProperties": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 512}}},
+      "template": {"type": "object", "additionalProperties": false, "required": ["auth_mode", "authorization_url", "token_url"], "properties": {
+        "auth_mode": {"const": "OAUTH2"},
+        "authorization_url": {"type": "string", "maxLength": 2000},
+        "token_url": {"type": "string", "maxLength": 2000},
+        "refresh_url": {"type": "string", "maxLength": 2000},
+        "scope_separator": {"enum": [" ", ",", "+"]},
+        "token_request_auth_method": {"enum": ["basic", "none"]},
+        "body_format": {"enum": ["json", "form"]}
+      }}
+    }},
+    "tools": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "description", "method", "url", "scopes", "properties", "read_only"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+        "description": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "method": {"enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
+        "url": {"type": "string", "maxLength": 2000},
+        "scopes": {"type": "array", "maxItems": 100, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^\\s,]+$"}},
+        "properties": {"type": "object", "maxProperties": 100, "additionalProperties": {"type": "object"}},
+        "body_defaults": {"type": "object", "maxProperties": 10, "propertyNames": {"pattern": "^(?!.*(?:secret|password|token|api_key))[A-Za-z][A-Za-z0-9_]{0,63}$"}, "additionalProperties": {"type": ["string", "integer", "boolean"], "maxLength": 5000}},
+        "required": {"type": "array", "maxItems": 100, "uniqueItems": true, "items": {"type": "string"}},
+        "read_only": {"type": "boolean"}, "body": {"type": "boolean"}, "bot": {"type": "boolean"}
+      }
+    }}
+  }
+}

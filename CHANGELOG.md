@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add declarative Connector packages, five built-in OAuth/tool examples, exact community
+  connector version declarations, offline validation/install commands and an optional
+  Linear example. Operator-reviewed packages drive tool policy, branding, scopes and
+  request/response checks without executing third-party plugin code.
+
 - Require patched certifi, AnyIO and PyJWT versions for TLS trust/hostname validation
   and asymmetric-key validation in authentication dependencies.
 

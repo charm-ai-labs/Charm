@@ -1,0 +1,123 @@
+{
+  "schema_version": "1",
+  "id": "github",
+  "version": "1.0.0",
+  "display_name": "GitHub",
+  "origins": [
+    "https://api.github.com"
+  ],
+  "oauth": {
+    "provider": "github",
+    "scope_implications": {
+      "repo": [
+        "public_repo"
+      ],
+      "user": [
+        "read:user",
+        "user:email",
+        "user:follow"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "get-repository",
+      "description": "Read an accessible GitHub repository.",
+      "method": "GET",
+      "url": "https://api.github.com/repos/{owner}/{repo}",
+      "scopes": [],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        }
+      },
+      "required": [
+        "owner",
+        "repo"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-issues",
+      "description": "Read issues in an accessible repository.",
+      "method": "GET",
+      "url": "https://api.github.com/repos/{owner}/{repo}/issues",
+      "scopes": [],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "per_page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "owner",
+        "repo"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "create-issue",
+      "description": "Create an issue in an accessible repository.",
+      "method": "POST",
+      "url": "https://api.github.com/repos/{owner}/{repo}/issues",
+      "scopes": [
+        "public_repo"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "title"
+      ],
+      "body": true,
+      "bot": false,
+      "read_only": false
+    }
+  ],
+  "headers": {
+    "X-GitHub-Api-Version": "2022-11-28"
+  },
+  "logo_png": "iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYAAACOEfKtAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAJoklEQVR4nO1cZ6gdVRD+7ruJibFETewtaowIihpbfqiIooKxYYs9Fqyo2AsqiBEJggSJJupLbImiQQVLwE5iRVDsmtjIM4Zo7DX67r1v5TxmHl8mu/fuObv3vd2nA8vesjtn5jtz5pyZU4D/qfBUAVCVi8l93wbAEQCuBXAfgJcBfAjgawA/APhVrh/kN/ffSwDulXfcu9sBGBLDuypll5Y6RDFWYhSAYwHMAvARgJUAIgA9cg+5/gHwCYBO4b0hlVcRGZwspaGKAW4YgIkA5gH4MQawOoCaXHW5GvIMXw36n5+PDM+fpSxnncMTZCosVam2NwBwGYDPjYIKQD2j5TFwDQOo8nVlXy6WD5HNupJCUAcJti6AqwF8S8ooaI0cAEsDqK2g78RnOtlsRQ84ValpnAxgSYwi0QBdWnEKZJfIyLIPGFWo93M94bMGuP6wtrRXwwD5vMiMgeqtK9QETpehRlRA4JKAdJ9/E9khuvQbiFXqXTsTarjIl20hs0QX1q3t4G0M4HURoLvgVtfMGrvls9Nlk3aDqIzH0dCkVgAgsl6qw+eiW1tAVIY7AVg2iMCLjC7LRMdcQVRGOwBYOgjBi4xOS0XXXEDUnnZTAJ8NYvAio9ti0Zkx8Cbt1l08+WoK8HrEKXdTL1eEXplDPZUvDYivUO8cNMRR871HGLYquCfmt4Ec3mQZ0KuunQYLb/DOSml5keTspgC4BcBjFNKxMv0BpC3L3RcBeAjAjQCmEUDN5FGdz/AFUdu8c6S/eBTUKe8Noaa/P4A5AP4ki7SxMaeqaikvTnkxH/3dff8JwJ0AJgAYapqiuqRmcTqnx8b5+EMtZH4K64tIiGPkvWFUkPIaA+AuAH8Tz+6cEg11w+sPAFNlsM8yVCk/eF1K3fT/ZwyvRFIzPS1FDUVUS38LSFxLnMrXgneWlDy/67LSXwJ4TsIq5wYuAnAmgBMAnCiu5GJxD/cJjy6qEOX1mEwT2PKtfgdQi2jlVhSDUwyPRMtbTxTSApoxb8j9ixY9lk1kngvgDskaj6Em5kOuvLEAjhPrnmSAi2tu+tvWHtMJrOPIJjr2KXhtSvOOqHbeasbYlNHRYg4lzZVUTqtEqb43kiKqNL20YnGNwWo1xm5C5puUNRMRgK8SCGmoKkBo865kSKkxrzTvOBpBo4Q0APZQlDLa8OpTCDKHkdb6ogALHGhS+dalsDTtOFExuVR49FUYz5597Mm0IXcX5q1h+BWRtIVsKb112pbGun5k/b0ieXjKnjfOtFcC2MoIWURSXfcl+X0G9wri4cxPmT7i2Xwj87wbajC/IpIO8qdk1PVhq6tzjCs8TTqiKMJ9PtoyLSCpbBcEtLbITJPqXHMvHRPIsCb3m4yARSZ1MbMCda4bg+mluwJMukE98JASdCAwMq7vETDEGc1MZviBJyN2voeUyPqUtMLPDLBCxeh9rYxtY2LKtGa8sESWx6Tyrgng0wDjiQSz3rj7iAAzVgDPLqH1WSu8MYP76h3OXOXJQGvgL8p8FHnsl0Qq84QYt5TWD14JWe3pA6Ba39soN2kzXpvif9+wbjYoP1fPOpgsMYgLPTHQ516ELI8NQf9WKdyuTy4TaeXP82yFipXLHXhHIFrIDYMIwNmB/YCLSHo7gxAArx9EAHYGAugmy4LDtymDCMC5ngCyL/SeeNZCpg8iAJ/y7ERWAXBlIIDzjBBl7oVf9wSQx8K9jtDHB2ohbxghykY8P9Jlete0ALqdCMGx4LetpvlKEolsH5ALUKzcELB3MOhrvlrQBCNMmUhdz9EB/k+ffSEklFstFkQ5OxIFcHoG/XtDuSsDGAyWdNZwWUzp48IYqyt4Ns6HQQ+9M76EzVitLySVx88fBklJ+TpRtsLZRqgykFb28xmncscos/czWGENwF4lAlH99ZGkc8jc8HvsumYG+MGIau5NWvRTKYHljaa9LqGRmFu82UchXXlk3pkhvIq6Q5xXbj2ZQV8F/ChmPjogIoma5Ah1qVoRiHeVOrkeDGxtDN4qE+vqtx5qwVgXbyftNq/L3fFZhwQeqMMf7HkJm8jANxQ8fm8OY2cXF/mEdLWE71+Ik1ZF4pb7toPU8u2y3jNoB32WjUKKzaEMoCq0hhwrYkFUS3Mr9h8V5/kiLQ+rxxwiod8XmMMflBTQrAdBdMT4XF6FOll6S9Upy6J2nlC3q/77auySmFrSQp8wz25t9gsziFbYrwDcLjWn20rzpqosEnAL0x8wPp23P4ReiolbAA/r4xXJUXLADSPOyYMbYnasn0obW+L8oj1J41eZEr1ftiPsKXx8em59dqIsVn9cNtPYgIDLz3IpFktkTQ1jtkoNQk7ciPMVyuQF2oMxzGyLSKpleyyJPtdFCzMrAQDuDuD3GNDyPnpAsbjMYJW4fjhukKmbCSNZjLShPK9Le+9OuaeOzy2Y2EygFqTvnE/ltmMrmWKwSCbhGatEoU42/s8etcS7dzrooJ0vU/R0HL00FaYFcWdh3U6el8o7KW1lq2BPNwFDfzvHWOEEOsGjO+YYpwbNweQxLRo6r+vbdJ/w8dP60Fg668rWbIN615EGiPGUY0vaAuvuBxoQsgCYZldpaNNdEbKISgWb3KQp1+R+Hr2jBawl3f1rAL6XMePPMs7slEWZecTLKueBOTdhHfpEslePy/IWbmZC59CQ+ztmQMyH2FTEQreQIVLe6S6thD2M8lkBVF1vN1h4EUcoCxKaSF3ubtU7zAg9KcpIuy3LB8BdzQbrPMB7LuNWtFUE3JhWcdn4N5IJ5v0IRAZIBWhHrlDl2y0nC1Td3pNRBZeRy/xpVwyIDYqVbQIhabdl3hY4PgcA+QCe3HddqcI70pirZkDU4YpbqLML+oc4IskCIIO3TbtPLxoro/LIjP45gVCT/SPTJFJwPdnxMty4WUDWhGTWbEyWToSjq3cBbG50zZ2U8Ua0LLZmEg/NTufQ33+ng23yAHDPAAA5pJwvO/VZx7ZRB3UWM2KsT5Wwp3Do4RA94i83yxHAvTwAtJU8lXx2v83l8BkIJ8kRI9Yam1ngHzI2zAqgyrB3SgA5vbXcbFsdkFMsh1By9ekUJwbx0li36RkZa72acq+HzQvOFTeEIhyPXCUBjqOMTNxpugzgVm0GMK58N747mMotzEKADhJmhCQel8Uc/tUgAPPY5aRl7kOWxud1KXCL5bzUoUU8BpmJBXOJ2QvpHAZW6Puk0y88qYPGp9qj8rDqNcnjDSui1SWRjYNdrR8kc6nLJSujsXMeVlCh45xWyIrb2yQ64aRG4YHDf5H+BWe9qYZIOU4XAAAAAElFTkSuQmCC"
+}

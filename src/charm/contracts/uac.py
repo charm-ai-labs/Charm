@@ -249,6 +249,7 @@ class AuthProvider(BaseModel):
     name: str = Field(..., description="Provider name (e.g. 'google', 'github', 'twitter')")
     scopes: List[str] = Field(default_factory=list, description="List of required OAuth scopes")
     tools: List[str] = Field(default_factory=list, description="Explicit platform tool allowlist in MCP mode")
+    connector_version: Optional[str] = Field(None, pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$", description="Exact installed Connector version for scoped tools")
 
 
 class AuthConfig(BaseModel):

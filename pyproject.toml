@@ -21,6 +21,7 @@ dependencies = [
     "PyJWT>=2.14.0,<3",
     "tomlkit>=0.12.0",
     "pydantic>=2.0.0",
+    "jsonschema>=4.20,<5",
     "pyyaml>=6.0",
     "supabase>=2.0.0",
     "gitpython>=3.1.0",
@@ -105,3 +106,4 @@ dev = [
 [tool.setuptools.package-data]
 "charm" = ["py.typed"]
 "charm.contracts" = ["*.json"]
+"charm.connectors" = ["connector.schema.json", "builtin/*.json"]

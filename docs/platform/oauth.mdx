@@ -42,6 +42,9 @@ tool registry and the exact published Agent version. Developers select tools rat
 supplying arbitrary OAuth scopes or HTTP destinations.
 
 The first implementation covers `google`, `slack`, `github`, `notion` and `discord`.
+These are bundled [Connector packages](/guides/connectors). Operators can install
+reviewed community packages through the same contract; Agents declare exact community
+`connector_version` values and installed tool names.
 Use `GET /api/integrations/catalog?provider=github&tools=1` with your signed-in bearer
 token to discover the enabled tools. Availability depends on the target deployment and
 operator App configuration. The dated Nango Cloud inventory describes a different catalog.
