@@ -2,7 +2,7 @@ version: "0.4.2"
 persona:
   name: "GitHub Connection Check"
   version: "0.1.1"
-  description: "Connect GitHub and read a repository through a scoped managed OAuth tool."
+  description: "Connect GitHub and read a repository through a scoped self-hosted OAuth tool."
 interface:
   input:
     type: object
@@ -24,5 +24,6 @@ auth:
   mode: mcp
   providers:
     - name: github
+      connector_version: "1.0.0"
       tools:
         - get-repository

@@ -1,17 +1,17 @@
-# Managed OAuth MCP example
+# Self-hosted OAuth MCP example
 
 This read-only Agent uses the normal Store Connect dialog, then calls the GitHub
-repository tool through a per-run Nango Agent Session. It does not modify a repository
+repository tool through a per-run Charm broker session. It does not modify a repository
 or require an LLM key. This validates the authorization and tool execution path before
 adding tool selection to a model-driven Agent.
 
-The platform operator enables the `github` Nango Cloud managed integration and configures
-it in both Store and Runner. Keep the Environment API key in those servers' secret stores.
+The platform operator installs the GitHub Connector and configures an operator-owned
+GitHub OAuth App in self-hosted Nango. No Nango Cloud account or Cloud API key is used.
 The Agent receives only `CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`.
 
-`auth.mode: mcp` opts into managed tools. Every provider must declare an explicit `tools`
-allowlist. The default `tokens` mode and its OAuth scopes remain available for Agents
-that call provider APIs directly; the two permission models must not be mixed.
+`auth.mode: mcp` requires an explicit `tools` allowlist and an installed Connector.
+Raw-token mode is retired; Agent code must call the scoped broker instead of receiving
+provider credentials. See `examples/self-hosted-connections` for all five providers.
 
 For a framework-based Agent, fetch the MCP server's tool definitions each run and add
 those tools to the Agent's existing tools. This example pins one read-only tool so the
