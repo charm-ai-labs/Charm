@@ -30,7 +30,7 @@ You will typically need:
 - Event routing configuration.
 - A production daemon runtime.
 
-For the OAuth option, declare the Slack integration and required scopes in `auth.providers`. In staging, test a Slack operation in daemon mode with the user-authorized `SLACK_ACCESS_TOKEN` as the sole Slack credential, if your integration key is `slack`. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
+For the OAuth option, declare `auth.mode: mcp`, the Slack integration and explicit installed tools. In staging, test a Slack operation through the scoped MCP session; the Agent receives no raw Slack token. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
 
 ## Development Flow
 

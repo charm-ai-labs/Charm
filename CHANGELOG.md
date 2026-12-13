@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Breaking:** Retire raw OAuth token authentication in hosted publishing and execution.
+  OAuth Agents must explicitly use MCP mode and reviewed tool allowlists. Historical
+  pinned/rollback versions are blocked too. Migrate code and publish a verified new
+  version before upgrading the platform; unpublish Agents awaiting a larger rewrite.
+- Add Google Connector 1.0.1 with read-only account identity and a migrated interactive
+  chat example retaining conversation history and managed LLM access. Update manifests
+  pinned to Google Connector 1.0.0 before activating the new package. Provider grants
+  stay on the broker. The CLI's existing Git URL credential stripping is regression-tested.
+
 - Add declarative Connector packages, five built-in OAuth/tool examples, exact community
   connector version declarations, offline validation/install commands and an optional
   Linear example. Operator-reviewed packages drive tool policy, branding, scopes and
@@ -21,7 +30,7 @@
 - Expand managed connection discovery to the complete Nango catalog. Document OAuth,
   API-key and operator-setup paths separately, including the full dated inventory and
   actual verification limits. The CLI no longer warns merely because an integration
-  is outside its former six-provider list. Existing token-mode behavior is retained.
+  is outside its former six-provider list. Legacy token-mode Agents require the migration above.
 
 - Add a framework-independent conversation Resume contract through
   `runtime.capabilities.resume_input_key`. The SDK and Runner normalize original task,

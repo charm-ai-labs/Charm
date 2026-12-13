@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "id": "google",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "display_name": "Google",
   "origins": [
     "https://gmail.googleapis.com",
@@ -17,6 +17,22 @@
     }
   },
   "tools": [
+    {
+      "name": "get-userinfo",
+      "description": "Read the connected Google account's name and email address.",
+      "method": "GET",
+      "url": "https://www.googleapis.com/oauth2/v2/userinfo",
+      "scopes": [
+        "openid",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "https://www.googleapis.com/auth/userinfo.profile"
+      ],
+      "properties": {},
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
     {
       "name": "get-profile",
       "description": "Read the connected Gmail account profile.",

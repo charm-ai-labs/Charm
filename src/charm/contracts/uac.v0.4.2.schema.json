@@ -4,12 +4,8 @@
       "description": "Global authentication requirements for the agent.",
       "properties": {
         "mode": {
-          "default": "tokens",
-          "description": "Use access-token injection or scoped MCP tools",
-          "enum": [
-            "tokens",
-            "mcp"
-          ],
+          "const": "mcp",
+          "description": "Use scoped MCP tools; raw OAuth token injection is no longer supported",
           "title": "Mode",
           "type": "string"
         },
@@ -21,6 +17,9 @@
           "type": "array"
         }
       },
+      "required": [
+        "mode"
+      ],
       "title": "AuthConfig",
       "type": "object"
     },

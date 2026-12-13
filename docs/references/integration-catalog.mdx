@@ -3,17 +3,20 @@ title: Integration Catalog
 description: Choose a third-party integration, understand its setup requirements, and declare its tools.
 ---
 
-Charm's managed connection path uses the Nango catalog instead of a fixed list of
-App names. An Agent declares integration IDs and exact tools in `auth.mode: mcp`;
-the Store handles Connect and the Runner creates a session scoped to the current
-user's connections and declared tools. See [OAuth & Identity](/platform/oauth).
+Charm's active connection path uses installed, operator-reviewed Connector packages
+and self-hosted Nango. Agents declare exact tools in `auth.mode: mcp`; the Runner
+keeps provider credentials server-side and enforces a run-bound tool session.
 
 ## Deployment availability
 
-Self-hosted deployments expose their reviewed Google, Slack, GitHub, Notion and Discord
-tools through the same catalog route. The inventory below is the dated Nango Cloud
-inventory, including setup requirements. Check the target deployment before declaring a
-tool. See [self-hosted integration behavior](/platform/oauth#self-hosted-connections-and-scoped-tools).
+The bundled examples cover Google, Slack, GitHub, Notion and Discord. Operators can
+install reviewed community packages through the same contract. Only installed packages
+with configured provider Apps are usable. There is no fallback to Nango Cloud.
+See [Build a Connector](/guides/connectors) and [OAuth & Identity](/platform/oauth).
+
+The Nango Cloud snapshot below is historical reference data for integration planning;
+it is **not the current platform's supported-App list**. Its classifications and tool
+names do not install a Connector or certify a self-hosted connection.
 
 ## Catalog coverage
 
@@ -39,7 +42,7 @@ alone does not establish that an Agent can execute its intended task.
 
 ## Find integration IDs and tools
 
-When catalog mode is enabled, authenticated Charm users can inspect the same catalog
+Authenticated Charm users can inspect the installed Connector catalog
 through server routes; no Nango management credential is needed in the browser:
 
 - `GET /api/integrations/catalog?search=slack&page=0&limit=100`
@@ -49,7 +52,7 @@ through server routes; no Nango management credential is needed in the browser:
 Send the signed-in user's bearer token. List responses include pagination; continue
 until all entries have been read. Use the exact integration ID and tool names in
 the manifest. The CLI accepts valid integration IDs without a six-provider allowlist;
-the target environment and Nango validate availability and actual tool definitions.
+the target deployment validates installed packages and actual tool definitions.
 
 `google`, `google-mail`, and `google-calendar` are different integrations. In this
 snapshot, the latter two have managed OAuth Apps, while `google` requires the
@@ -58,19 +61,12 @@ different auth paths. Do not silently substitute one for another.
 
 ## Connect and compatibility
 
-Plain OAuth opens the provider directly when no account-specific setup is needed.
-The complete Nango Connect form handles API keys, Basic auth and provider-specific
-fields inside web clients. In catalog mode, the first Connect creates a missing integration only when
-Nango classifies it as ready to use. Existing operator-configured integrations are
-reused and their credentials are never overwritten. Required platform setup is
-reported as unavailable rather than prompting an endless authorization loop.
-
-Catalog mode expands MCP Agents. Existing token-mode Agents keep their broker and
-scope checks unless the operator explicitly migrates their integration. Connections
-are not copied between brokers; a newly selected broker requires new user consent.
-Connected apps lists owned connections across both paths, and its global Disconnect
-removes grants for that integration on both paths. It does not undo completed
-provider actions or promise immediate invalidation of exported access tokens.
+The five bundled OAuth Connectors open provider consent from Charm. The platform
+operator configures OAuth Apps and callbacks once; end users Connect and consent.
+Connection ownership, grant reuse and per-Agent approval are distinct checks.
+Disconnect revokes the self-hosted grant and scoped sessions; it does not undo
+completed provider operations. Historical Cloud grants are not reused or migrated.
+Raw-token Agents must migrate code and publish a new MCP version before execution.
 
 ## Verification boundary
 

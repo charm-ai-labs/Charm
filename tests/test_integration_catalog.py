@@ -12,12 +12,12 @@ def test_every_catalog_provider_is_accepted_by_offline_manifest_validation():
         rows = list(csv.DictReader(stream))
     assert len(rows) == 1696
     assert len({row["provider"] for row in rows}) == len(rows)
-    auth = AuthConfig(providers=[{"name": row["provider"]} for row in rows])
+    auth = AuthConfig(mode="mcp", providers=[{"name": row["provider"], "tools": ["read"]} for row in rows])
     assert _validate_auth_providers(SimpleNamespace(auth=auth)) == []
 
 
 def test_future_and_custom_integration_ids_are_not_an_offline_allowlist():
-    auth = AuthConfig(providers=[{"name": "future-api"}, {"name": "company-notion"}, {"name": "custom:legacy"}])
+    auth = AuthConfig(mode="mcp", providers=[{"name": name, "tools": ["read"]} for name in ("future-api", "company-notion", "custom:legacy")])
     assert _validate_auth_providers(SimpleNamespace(auth=auth)) == []
     auth.providers[0].name = "../connections"
     assert _validate_auth_providers(SimpleNamespace(auth=auth))

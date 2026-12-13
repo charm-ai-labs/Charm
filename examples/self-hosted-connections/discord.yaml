@@ -1,0 +1,28 @@
+version: 0.4.3
+persona:
+  name: Discord Self-hosted Connection Check
+  version: 0.1.0
+  description: Verify one read-only operation through the self-hosted Connector. No
+    LLM or writes.
+  license: MIT
+interface:
+  input:
+    type: object
+    properties:
+      message:
+        type: string
+        default: hi
+  output:
+    type: string
+runtime:
+  adapter:
+    type: custom
+    entry_point: check:agent
+  lifecycle: interactive
+auth:
+  mode: mcp
+  providers:
+  - name: discord
+    connector_version: 1.0.0
+    tools:
+    - get-user

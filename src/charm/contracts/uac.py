@@ -256,15 +256,12 @@ class AuthConfig(BaseModel):
     """Global authentication requirements for the agent."""
 
     providers: List[AuthProvider] = Field(default_factory=list)
-    mode: Literal["tokens", "mcp"] = Field("tokens", description="Use access-token injection or scoped MCP tools")
+    mode: Literal["mcp"] = Field(..., description="Use scoped MCP tools; raw OAuth token injection is no longer supported")
 
     @model_validator(mode="after")
     def validate_tool_permissions(self) -> "AuthConfig":
-        if self.mode == "mcp":
-            if not self.providers or any(not provider.tools or provider.scopes for provider in self.providers):
-                raise ValueError("MCP mode requires providers with explicit tools, rather than OAuth scopes.")
-        elif any(provider.tools for provider in self.providers):
-            raise ValueError("Tool allowlists require auth.mode mcp.")
+        if any(not provider.tools or provider.scopes for provider in self.providers):
+            raise ValueError("MCP mode requires providers with explicit tools, rather than OAuth scopes.")
         return self
 
 

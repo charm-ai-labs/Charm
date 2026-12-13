@@ -16,7 +16,7 @@ EXAMPLE = Path(__file__).parents[1] / "examples/connectors/linear/connector.json
 def test_five_packages_preserve_the_reviewed_catalog():
     registry = load_registry()
     assert set(registry.connectors) == {"google", "slack", "github", "notion", "discord"}
-    assert len(registry.tools) == 24
+    assert len(registry.tools) == 25
     assert all(connector.logo().startswith(b"\x89PNG") for connector in registry.connectors.values())
     discord = registry.connectors["discord"]
     account = [registry.tools["discord__get-user"]]
@@ -91,7 +91,7 @@ def test_manifest_preserves_exact_connector_version():
     assert auth.model_dump()["providers"][0]["connector_version"] == "1.0.0"
     schema = json.loads((Path(__file__).parents[1] / "src/charm/contracts/uac.v0.4.2.schema.json").read_text())
     assert "connector_version" in schema["$defs"]["AuthProvider"]["properties"]
-    assert "mcp" in schema["$defs"]["AuthConfig"]["properties"]["mode"]["enum"]
+    assert schema["$defs"]["AuthConfig"]["properties"]["mode"]["const"] == "mcp"
 
 
 def test_main_cli_connector_validation_does_not_check_network_updates(monkeypatch):

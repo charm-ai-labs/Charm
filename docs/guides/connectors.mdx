@@ -18,7 +18,7 @@ The SDK bundles complete examples in `src/charm/connectors/builtin/`:
 
 | Package | Tools | Authentication and resources |
 | --- | ---: | --- |
-| `google.json` | 7 | Gmail read/send and Calendar list/read/create through user OAuth. |
+| `google.json` | 8 | Account identity, Gmail read/send and Calendar list/read/create through user OAuth. |
 | `slack.json` | 4 | Workspace/public-channel reads and posting through the configured Slack token identity. |
 | `github.json` | 3 | Repository/issue reads and issue creation; public issue writes request `public_repo`. |
 | `notion.json` | 5 | Identity, search, shared-page/block reads and child-page creation. |
@@ -28,6 +28,10 @@ Each includes its official brand mark as a bounded PNG. Source attribution is in
 `src/charm/connectors/builtin/README.md`. GitHub App installation-token issuance is
 not implemented by the initial GitHub package. Discord uses a dedicated built-in
 installation policy; another connector cannot opt into that policy or obtain its Bot token.
+
+The runnable read checks in `examples/self-hosted-connections` cover all five packages.
+They pair normal Connect/Allow with one provider operation, without raw credentials or
+Nango Cloud. The interactive chat migration is in `examples/interactive-chat-agent`.
 
 ## Start with an additional service
 
