@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Publish a developer-facing supported-App/tool matrix and explicit request/contribution
-  paths, separating bundled coverage, deployed availability and the archived Cloud inventory.
+  paths, distinguishing bundled coverage from deployment availability.
 
 - **Breaking:** Retire raw OAuth token authentication in hosted publishing and execution.
   OAuth Agents must explicitly use MCP mode and reviewed tool allowlists. Historical
@@ -30,10 +30,8 @@
   installations cannot fail against current Pydantic or lack the Streamable HTTP
   client API. Test real imports instead of only mocked connection results.
 
-- Expand managed connection discovery to the complete Nango catalog. Document OAuth,
-  API-key and operator-setup paths separately, including the full dated inventory and
-  actual verification limits. The CLI no longer warns merely because an integration
-  is outside its former six-provider list. Legacy token-mode Agents require the migration above.
+- Discover operator-installed self-hosted Connectors through the platform catalog.
+  Custom integration IDs remain supported without a hardcoded offline allowlist.
 
 - Add a framework-independent conversation Resume contract through
   `runtime.capabilities.resume_input_key`. The SDK and Runner normalize original task,

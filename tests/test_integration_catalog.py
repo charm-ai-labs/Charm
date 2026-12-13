@@ -1,18 +1,16 @@
-import csv
-from pathlib import Path
 from types import SimpleNamespace
 
 from charm.cli.commands.validate import _validate_auth_providers
+from charm.connectors import load_registry
 from charm.contracts.uac import AuthConfig
 
 
-def test_every_catalog_provider_is_accepted_by_offline_manifest_validation():
-    path = Path(__file__).resolve().parents[1] / "docs/assets/nango-integrations.csv"
-    with path.open() as stream:
-        rows = list(csv.DictReader(stream))
-    assert len(rows) == 1696
-    assert len({row["provider"] for row in rows}) == len(rows)
-    auth = AuthConfig(mode="mcp", providers=[{"name": row["provider"], "tools": ["read"]} for row in rows])
+def test_installed_self_hosted_connectors_pass_offline_manifest_validation():
+    registry = load_registry()
+    providers = [{"name": connector.id, "connector_version": connector.version,
+                  "tools": [tool.name for tool in connector.tools]}
+                 for connector in registry.connectors.values()]
+    auth = AuthConfig(mode="mcp", providers=providers)
     assert _validate_auth_providers(SimpleNamespace(auth=auth)) == []
 
 

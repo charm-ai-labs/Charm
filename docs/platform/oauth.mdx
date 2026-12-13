@@ -51,7 +51,7 @@ reviewed community packages through the same contract; Agents declare exact comm
 `connector_version` values and installed tool names.
 Use `GET /api/integrations/catalog?provider=github&tools=1` with your signed-in bearer
 token to discover the enabled tools. Availability depends on the target deployment and
-operator App configuration. The dated Nango Cloud inventory describes a different catalog.
+operator App configuration.
 
 Before execution, users see the operations this Agent requests and approve them. Approvals
 are bound to the user, Agent version and exact tool policy. Adding tools requires another
@@ -101,8 +101,8 @@ auth:
 ```
 
 The self-hosted Connector must be installed and its operator-owned OAuth App configured
-in Nango. Unsupported providers fail with a setup error; the platform does not fall back
-to Nango Cloud. End users only connect their account and consent. Registering Apps,
+in self-hosted Nango. Unsupported providers fail with a setup error. End users only
+connect their account and consent. Registering Apps,
 callbacks and distribution settings is the platform operator's responsibility.
 
 The platform derives OAuth requirements from reviewed tools. A shared provider grant can

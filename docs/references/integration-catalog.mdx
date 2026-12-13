@@ -5,7 +5,7 @@ description: Check available third-party integrations, request a missing App, or
 
 Charm uses operator-reviewed Connector packages and self-hosted Nango. An Agent
 selects installed tools; users Connect their account and approve the Agent's access.
-Provider credentials stay on the platform. There is no fallback to Nango Cloud.
+Provider credentials stay on the platform. Integrations use the configured self-hosted broker.
 
 ## Release and deployment availability
 
@@ -96,12 +96,3 @@ Users can reuse a sufficient connection across Agents while approving each Agent
 version/tool policy. Disconnect prevents later use of that grant; completed operations
 are not undone. Historical raw-token Agents must migrate code and publish a new MCP
 version before execution. See [OAuth & Identity](/platform/oauth).
-
-## Archived Nango catalog reference
-
-The [December 11, 2026 inventory](/assets/nango-integrations.csv) and its
-[machine-readable summary](/assets/nango-integrations.summary.json) describe a past
-Nango Cloud catalog audit. They are retained only as integration-planning references.
-They are not Charm's supported-App list, do not enable those providers, and do not
-certify user consent or operations. Use the installed catalog and the table above when
-choosing tools for an Agent.

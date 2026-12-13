@@ -6,7 +6,7 @@ or require an LLM key. This validates the authorization and tool execution path 
 adding tool selection to a model-driven Agent.
 
 The platform operator installs the GitHub Connector and configures an operator-owned
-GitHub OAuth App in self-hosted Nango. No Nango Cloud account or Cloud API key is used.
+GitHub OAuth App in self-hosted Nango. Management credentials remain server-side.
 The Agent receives only `CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`.
 
 `auth.mode: mcp` requires an explicit `tools` allowlist and an installed Connector.

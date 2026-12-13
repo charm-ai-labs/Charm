@@ -1,8 +1,8 @@
 # Five self-hosted connection examples
 
 These examples use Charm-owned provider Apps and the operator's Nango instance.
-No Nango Cloud account, managed App, Environment API key or raw token is needed
-by the Agent. Operators configure the Apps; ordinary users only Connect and Allow.
+The Agent needs only its scoped execution session. Operators configure the Apps;
+ordinary users only Connect and Allow. Management credentials stay server-side.
 
 Create a project directory, copy `check.py` and one of the five manifest files
 into it, and rename the chosen manifest to `charm.yaml`. Use a platform/SDK that
@@ -32,5 +32,4 @@ Apps, grants and configuration must be verified independently in each environmen
 The five versioned Connector definitions in `src/charm/connectors/builtin/` are
 the package-authoring examples. Follow `docs/guides/connectors.mdx` to add a
 reviewed community Connector. Installing a package does not create its provider
-App or prove that a provider login works. Unsupported Apps fail closed and never
-switch to Nango Cloud.
+App or prove that a provider login works. Unsupported Apps fail closed until an operator installs and configures their Connector.
