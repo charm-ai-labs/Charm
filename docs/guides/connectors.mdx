@@ -136,6 +136,27 @@ Keep credentials in Nango/Secret storage, never in the package, Agent or source 
 Configure callbacks, capabilities, API enablement and external distribution as required
 by that service. Ordinary end users connect and consent in Charm; they do not register Apps.
 
+### Provider App readiness
+
+A valid package and a successful redirect to a provider do not establish that users
+can authorize it. Register the exact callback URL shown by the selected self-hosted
+Nango environment, for example `https://oauth.example.com/oauth/callback`. Use separate
+test and production credentials where possible; never replace a production callback
+to make a staging test work or enable wildcard redirects as a shortcut.
+
+| Built-in | Operator setup to verify before acceptance |
+| --- | --- |
+| Google | Enable the APIs used by the tools, configure consent audience and test users where applicable, register the callback and complete any required scope verification. See [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server). |
+| GitHub | Register the callback on the exact OAuth App whose Client ID Nango uses. A `redirect_uri` mismatch is an App configuration failure before consent. GitHub supports multiple callback URLs; preserve existing URLs and keep matching narrow. See [GitHub callback configuration](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). |
+| Slack | Configure OAuth redirect URLs and the required token/scopes. Enable **Manage Distribution → Share Your App with Other Workspaces → Activate Public Distribution** for external-workspace testing. An undistributed App fails with `invalid_team_for_non_distributed_app` outside its original workspace. Workspace admin approval and Marketplace requirements still apply. See [Slack distribution](https://docs.slack.dev/app-management/distribution/). |
+| Notion | Use an OAuth connection with **Any workspace** installation scope, the required capabilities and the correct callback. Users select shared pages during consent. An internal workspace token is not a public OAuth install flow. See [Notion public connections](https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview). |
+| Discord | Register the callback and configure account OAuth. For Bot tools, also configure Guild Install, Public Bot, Require OAuth2 Code Grant, the reviewed permissions and any required message-content intent approval. Account consent alone does not verify a Bot installation. See [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2). |
+
+Test with a normal user outside the App's original development workspace where the
+provider permits it. Verify consent, the exact declared tool operation, connection
+reuse and Disconnect/reconnect separately. Record incomplete provider setup as blocked;
+do not classify it as a verified connector or ask end users to supply platform credentials.
+
 If Nango lacks the authentication template, an optional `oauth.template` can describe
 the supported OAuth2 URL/format fields. Export it with:
 
