@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Publish a developer-facing supported-App/tool matrix and explicit request/contribution
+  paths, separating bundled coverage, deployed availability and the archived Cloud inventory.
+
 - **Breaking:** Retire raw OAuth token authentication in hosted publishing and execution.
   OAuth Agents must explicitly use MCP mode and reviewed tool allowlists. Historical
   pinned/rollback versions are blocked too. Migrate code and publish a verified new

@@ -1,82 +1,107 @@
 ---
-title: Integration Catalog
-description: Choose a third-party integration, understand its setup requirements, and declare its tools.
+title: Supported Apps & Tools
+description: Check available third-party integrations, request a missing App, or contribute a Connector.
 ---
 
-Charm's active connection path uses installed, operator-reviewed Connector packages
-and self-hosted Nango. Agents declare exact tools in `auth.mode: mcp`; the Runner
-keeps provider credentials server-side and enforces a run-bound tool session.
+Charm uses operator-reviewed Connector packages and self-hosted Nango. An Agent
+selects installed tools; users Connect their account and approve the Agent's access.
+Provider credentials stay on the platform. There is no fallback to Nango Cloud.
 
-## Deployment availability
+## Release and deployment availability
 
-The bundled examples cover Google, Slack, GitHub, Notion and Discord. Operators can
-install reviewed community packages through the same contract. Only installed packages
-with configured provider Apps are usable. There is no fallback to Nango Cloud.
-See [Build a Connector](/guides/connectors) and [OAuth & Identity](/platform/oauth).
+This page describes the current Connector implementation, which has not yet been
+published in an SDK release or promoted to production. Use a source/platform version
+containing this feature. The packages below are bundled implementations, not a promise
+that every hosted deployment has enabled them. Check the target deployment's catalog
+before publishing an Agent.
 
-The Nango Cloud snapshot below is historical reference data for integration planning;
-it is **not the current platform's supported-App list**. Its classifications and tool
-names do not install a Connector or certify a self-hosted connection.
+## Included Apps and tools
 
-## Catalog coverage
+| App | Integration ID | Connector version | Available tools |
+| --- | --- | --- | --- |
+| Google | `google` | `1.0.1` | `get-userinfo`, `get-profile`, `list-messages`, `get-message`, `send-message`, `list-calendar-list`, `list-events`, `create-event` |
+| Slack | `slack` | `1.0.0` | `get-team-info`, `list-channels`, `get-channel-history`, `send-message` |
+| GitHub | `github` | `1.0.0` | `get-repository`, `list-issues`, `create-issue` |
+| Notion | `notion` | `1.0.0` | `get-bot-user`, `search`, `get-page`, `list-block-children`, `create-page` |
+| Discord | `discord` | `1.0.0` | `get-user`, `list-guilds`, `list-channels`, `get-channel-messages`, `send-message` |
 
-The full inventory checked on **December 11, 2026** contains **1,696 provider
-entries**, including authentication variants of the same service:
+These five packages define 25 tools. Supporting an App covers the listed operations,
+not every API action offered by that service. For example, GitHub repository/issue tools
+do not automatically provide pull-request or repository-administration tools.
 
-| Nango setup classification | Entries | What it means |
-| --- | ---: | --- |
-| `nango-managed-app` | 99 | Nango supplies the OAuth App; users authorize through Connect. |
-| `none` | 1,282 | No platform setup is required. Users may still need to enter their API key, credentials or instance details. This does not mean OAuth or one-click consent. |
-| `required` | 315 | The platform operator must configure its OAuth App or integration settings first. Users should not be asked to register a developer App. |
+Google includes basic account identity, Gmail and Calendar operations. Discord account
+OAuth and Bot installation are separate: channel/message tools require a verified server
+installation and the appropriate resource access. Provider policies, account permissions
+and installation requirements still apply. A bundled write tool is not a claim that all
+write operations, workspaces and execution modes have passed end-to-end acceptance.
 
-[Download the complete inventory](/assets/nango-integrations.csv) or its
-[machine-readable summary](/assets/nango-integrations.summary.json). Every entry
-includes its auth mode, setup class, prebuilt tool count and protocol-check result.
-The snapshot is not a guarantee that a provider will approve a particular user,
-workspace, requested permission or account plan.
+See the five read-only Agents in `examples/self-hosted-connections` and the complete
+[Connector development guide](/guides/connectors).
 
-**503 entries have prebuilt tools.** Other entries can support connection setup
-without offering a ready-made tool. They require custom tools or a supported remote
-MCP server before an Agent can perform an operation. A successful authorization
-alone does not establish that an Agent can execute its intended task.
+## Which path should a developer take?
 
-## Find integration IDs and tools
+| Your requirement | What to do | Who enables it? |
+| --- | --- | --- |
+| An included App and an installed tool | Declare its ID, exact Connector version and tools in `charm.yaml`; implement the MCP call. | The platform already provides the integration; the user Connects/Allows it. |
+| An included App, but an operation is missing | Request the operation or contribute a reviewed package change with the required API/scopes and tests. | Platform maintainers review and deploy the updated package. |
+| Another App | Request support or contribute a new Connector package and setup instructions. | Platform maintainers configure its OAuth App, install the package and verify it before enabling it. |
+| Your own self-hosted Charm deployment | Install a reviewed package and configure your own provider OAuth App/Nango integration. | You are the operator and handle configuration, deployment and acceptance. |
 
-Authenticated Charm users can inspect the installed Connector catalog
-through server routes; no Nango management credential is needed in the browser:
+Publishing an Agent with a new provider name does not install a Connector or register
+an OAuth App. Running the local install command does not modify Charm's hosted servers.
+Ordinary end users are never asked to create developer Apps or provide platform secrets.
+
+## Discover the enabled catalog
+
+Authenticated users can inspect the target deployment through these server routes:
 
 - `GET /api/integrations/catalog?search=slack&page=0&limit=100`
 - `GET /api/integrations/catalog?provider=slack`
-- `GET /api/integrations/catalog?provider=slack&tools=1&page=0&limit=100`
+- `GET /api/integrations/catalog?provider=slack&tools=1`
 
-Send the signed-in user's bearer token. List responses include pagination; continue
-until all entries have been read. Use the exact integration ID and tool names in
-the manifest. The CLI accepts valid integration IDs without a six-provider allowlist;
-the target deployment validates installed packages and actual tool definitions.
+Send the signed-in user's bearer token. Follow pagination for list responses and use
+the returned exact integration ID, `connector_version` and tool names. A valid manifest
+is not proof that its package or version is installed. Unsupported integrations cannot
+execute and are not automatically sent to another broker.
 
-`google`, `google-mail`, and `google-calendar` are different integrations. In this
-snapshot, the latter two have managed OAuth Apps, while `google` requires the
-operator's configuration. `stripe` (Connect OAuth) and `stripe-api-key` are also
-different auth paths. Do not silently substitute one for another.
+## Request an App or operation
 
-## Connect and compatibility
+Open a [Connector feature request](https://github.com/charm-ai-labs/Charm/issues/new?template=feature_request.yaml)
+with a title such as `[Feature]: Connector request: Service name`. Search existing
+requests first, then include:
 
-The five bundled OAuth Connectors open provider consent from Charm. The platform
-operator configures OAuth Apps and callbacks once; end users Connect and consent.
-Connection ownership, grant reuse and per-Agent approval are distinct checks.
-Disconnect revokes the self-hosted grant and scoped sessions; it does not undo
-completed provider operations. Historical Cloud grants are not reused or migrated.
-Raw-token Agents must migrate code and publish a new MCP version before execution.
+- The App name and a link to its public API/authentication documentation.
+- The Agent use case and exact operations needed, distinguishing reads from writes.
+- The minimum proposed permissions and resources, such as selected repositories or channels.
+- Any known public-installation, provider-review or account-plan requirements.
+- Whether you can contribute a Connector and help test with an appropriate test account.
 
-## Verification boundary
+A request starts review; it does not immediately enable the integration or promise a
+release date. Do not attach client secrets, access/refresh tokens, `.env` files or user data.
 
-The inventory was reconciled with Nango's entire provider registry. The full
-1,696-entry fixture is checked against routing and setup handling. Live Connect
-session creation passed for 11 representative integrations across OAuth, API-key,
-Basic, client-credential, two-step and remote MCP paths; two additional checks
-correctly identified missing platform setup. Those are protocol checks, **not
-1,696 completed user consent flows or successful third-party operations**.
+## Contribute the implementation
 
-Before advertising an App as verified, test normal user consent, a real permitted
-operation, connection reuse, invalid credentials, reconnect and Disconnect in the
-target environment. Provider workspace policies and account restrictions still apply.
+Follow [Build a Connector](/guides/connectors). Submit the versioned JSON package,
+official-brand attribution, operator setup instructions, a minimal Agent example and
+acceptance tests in a PR. The optional `examples/connectors/linear/connector.json`
+demonstrates an additional service; its presence does not mean Linear is enabled.
+
+For hosted Charm, maintainers review destinations, permissions and behavior, configure
+the provider App in self-hosted Nango, test consent and real operations, then deploy the
+approved package. The shared Connect/Allow UI reads its metadata without a separate UI
+for each service. Special token formats or installation flows may need additional broker
+support; the initial package contract does not run arbitrary plugin handlers.
+
+Users can reuse a sufficient connection across Agents while approving each Agent's
+version/tool policy. Disconnect prevents later use of that grant; completed operations
+are not undone. Historical raw-token Agents must migrate code and publish a new MCP
+version before execution. See [OAuth & Identity](/platform/oauth).
+
+## Archived Nango catalog reference
+
+The [December 11, 2026 inventory](/assets/nango-integrations.csv) and its
+[machine-readable summary](/assets/nango-integrations.summary.json) describe a past
+Nango Cloud catalog audit. They are retained only as integration-planning references.
+They are not Charm's supported-App list, do not enable those providers, and do not
+certify user consent or operations. Use the installed catalog and the table above when
+choosing tools for an Agent.
