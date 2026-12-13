@@ -50,6 +50,8 @@ def test_sixth_package_installs_without_code_changes_and_refuses_overwrites(tmp_
     lambda p: p["oauth"].update(authorization_params={"redirect_uri": "https://attacker.example"}),
     lambda p: p["tools"].append(copy.deepcopy(p["tools"][0])),
     lambda p: p["tools"][0].update(properties={"query": {"type": "string"}}),
+    lambda p: p["tools"][0].update(properties={"text": {"type": "string", "maxLength": 1000, "pattern": "^(a+)+$"}}),
+    lambda p: p["tools"][0].update(properties={"text": {"type": "string"}}),
 ])
 def test_invalid_or_credential_bearing_packages_fail_closed(change):
     package = json.loads(EXAMPLE.read_text())

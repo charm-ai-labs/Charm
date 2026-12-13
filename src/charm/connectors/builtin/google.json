@@ -72,7 +72,8 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -140,7 +141,8 @@
       "properties": {
         "calendarId": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         },
         "maxResults": {
           "type": "integer",
@@ -181,7 +183,8 @@
       "properties": {
         "calendarId": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         },
         "summary": {
           "type": "string",
@@ -202,7 +205,8 @@
           "properties": {
             "dateTime": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "maxLength": 1000
             },
             "timeZone": {
               "type": "string",
@@ -220,7 +224,8 @@
           "properties": {
             "dateTime": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "maxLength": 1000
             },
             "timeZone": {
               "type": "string",

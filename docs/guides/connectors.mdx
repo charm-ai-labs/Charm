@@ -100,6 +100,11 @@ Files, tool counts, schemas, nesting and responses have size limits. Duplicate f
 conflicting IDs, symlinks, schema references, credential headers and IP/local destinations
 are rejected. This validation complements operator review; it is not a sandbox or a
 guarantee that an arbitrary package is trustworthy.
+String arguments require `maxLength`, arrays require `maxItems`, and nested objects
+must set `additionalProperties: false`. Arbitrary regular expressions are not accepted;
+use the reviewed identifier/base64 patterns from the built-ins, or `enum`, `const` and
+supported formats. This prevents community patterns from adding regex backtracking
+work to user-controlled broker requests.
 
 ## Operator installation
 

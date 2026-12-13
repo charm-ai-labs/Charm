@@ -59,7 +59,8 @@
       "properties": {
         "page_id": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -78,7 +79,8 @@
       "properties": {
         "block_id": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         },
         "page_size": {
           "type": "integer",
@@ -111,7 +113,8 @@
           "properties": {
             "page_id": {
               "type": "string",
-              "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+              "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+              "maxLength": 1000
             }
           },
           "required": [

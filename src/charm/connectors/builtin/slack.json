@@ -60,7 +60,8 @@
       "properties": {
         "channel": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         },
         "limit": {
           "type": "integer",
@@ -91,7 +92,8 @@
       "properties": {
         "channel": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         },
         "text": {
           "type": "string",
@@ -100,7 +102,8 @@
         },
         "thread_ts": {
           "type": "string",
-          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$"
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
         }
       },
       "required": [

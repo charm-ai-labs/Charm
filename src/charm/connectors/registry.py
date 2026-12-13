@@ -15,6 +15,11 @@ from jsonschema import Draft202012Validator
 
 MAX_BYTES = 512_000
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
+SAFE_PATTERNS = {
+    r"^(?!\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+    r"^[A-Za-z0-9_-]+=*$",
+    r"^[A-Za-z0-9_-]{1,255}$",
+}
 
 
 def public_origin(url: str) -> str:
@@ -118,6 +123,16 @@ def _inspect(value: Any, depth: int = 0) -> None:
     if isinstance(value, dict):
         if any(key in value for key in ("$ref", "$dynamicRef", "$recursiveRef")):
             raise ValueError("Connector schemas cannot resolve external or recursive references.")
+        if "pattern" in value and value["pattern"] not in SAFE_PATTERNS:
+            raise ValueError("Connector schemas support reviewed patterns only; use bounds, enum or const.")
+        if value.get("type") == "string" and not (
+            isinstance(value.get("maxLength"), int) and 0 < value["maxLength"] <= 100_000
+        ) and "enum" not in value and "const" not in value:
+            raise ValueError("Connector string arguments require bounded maxLength.")
+        if value.get("type") == "array" and not (isinstance(value.get("maxItems"), int) and 0 <= value["maxItems"] <= 1000):
+            raise ValueError("Connector arrays require bounded maxItems.")
+        if value.get("type") == "object" and value.get("additionalProperties") is not False:
+            raise ValueError("Connector objects must reject undeclared fields.")
         for child in value.values():
             _inspect(child, depth + 1)
     elif isinstance(value, list):
@@ -142,7 +157,9 @@ def parse_connector(raw: bytes) -> Connector:
                 raise ValueError("Duplicate connector field.")
             result[key] = value
         return result
-    definition = json.loads(raw, object_pairs_hook=no_duplicates)
+    def invalid_constant(_):
+        raise ValueError("Connector JSON must not contain nonfinite numbers.")
+    definition = json.loads(raw, object_pairs_hook=no_duplicates, parse_constant=invalid_constant)
     schema = json.loads(files("charm.connectors").joinpath("connector.schema.json").read_text())
     errors = list(Draft202012Validator(schema).iter_errors(definition))
     if errors:
