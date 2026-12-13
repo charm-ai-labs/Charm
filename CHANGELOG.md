@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Require a manual production runtime-image build from an exact SDK commit on main.
+  Version runtime tags by SDK commit and verify image revision and MCP compatibility;
+  Core merges no longer replace production runtime tags automatically.
+
 - Publish a developer-facing supported-App/tool matrix and explicit request/contribution
   paths, distinguishing bundled coverage from deployment availability.
 

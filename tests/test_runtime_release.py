@@ -1,0 +1,22 @@
+from pathlib import Path
+
+import yaml
+
+
+def test_production_runtime_publication_requires_manual_main_commit():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github/workflows/build-runtimes-prod.yml").read_text())
+    triggers = workflow.get("on", workflow.get(True))
+    assert set(triggers) == {"workflow_dispatch"}
+    assert triggers["workflow_dispatch"]["inputs"]["sdk_sha"]["required"]
+    job = workflow["jobs"]["build-runtimes"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    run = "\n".join(step.get("run", "") for step in job["steps"])
+    assert 'git merge-base --is-ancestor "$SDK_SHA" origin/main' in run
+    assert 'runner-$runtime:sha-$SDK_SHA' in run
+    assert 'org.opencontainers.image.revision' in run
+    assert 'http_client' in run
+    assert ':prod' not in run and ':latest' not in run
+    for adapter in ("langchain", "crewai", "openclaw"):
+        text = (root / f"docker/Dockerfile.{adapter}").read_text()
+        assert "ARG BASE_IMAGE=" in text and "FROM ${BASE_IMAGE}" in text
