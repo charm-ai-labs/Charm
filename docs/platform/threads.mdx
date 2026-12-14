@@ -25,6 +25,13 @@ Some runtimes may receive state snapshots or history payloads. Agents should tre
 
 Threads act as the critical key for enabling seamless cross-device continuity. When a user authenticates on a new device (e.g., moving from the Web Gateway to the Desktop App) and provides an existing `thread_id`, the platform automatically queries the database to rehydrate the complete execution history and session state. This allows interactive agents to resume conversations without losing context.
 
+Conversation Resume after Stop creates a new execution in the same thread. It uses the
+stopped run's original Agent version and request, recent stored conversation records,
+partial output, and observed tool metadata. The Agent must declare and verify a
+free-form `runtime.capabilities.resume_input_key`; this common contract works across
+adapters. Resume is distinct from reattaching to a still-running execution or restoring
+a framework checkpoint. See [Conversation Resume](/guides/custom-runtimes#conversation-resume).
+
 ## Workspace Isolation
 
 The cloud runner dynamically provisions highly isolated workspaces using the pattern `/workspace/{user_id}/{agent_id}/{thread_id}`.

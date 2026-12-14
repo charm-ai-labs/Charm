@@ -107,17 +107,9 @@ async def run_docker_simulation(
         }
         image = ADAPTER_IMAGES.get(adapter_type, IMAGE_BASE)
 
-    # Build env vars with mock tokens if requested
     final_env_vars = env_vars.copy()
     if mock_oauth:
-        # Inject mock OAuth tokens for known providers
-        mock_tokens = {
-            "GOOGLE_OAUTH_TOKEN": "mock_google_token_12345",
-            "GITHUB_OAUTH_TOKEN": "mock_github_token_12345",
-            "NOTION_OAUTH_TOKEN": "mock_notion_token_12345",
-        }
-        final_env_vars.update(mock_tokens)
-        console.print("[dim]Using mock OAuth tokens (--mock-oauth)[/dim]")
+        raise typer.BadParameter("--mock-oauth is retired. Use an MCP fixture transport for local tool tests.")
 
     # Skip actual skill connections if mock_skills is set
     if mock_skills and skills:
@@ -270,7 +262,7 @@ def run_command(
         False, "--docker", help="Run inside a local Docker container (Simulate Cloud)"
     ),
     mock_oauth: bool = typer.Option(
-        False, "--mock-oauth", help="Use mock OAuth tokens for testing"
+        False, "--mock-oauth", help="Retired: use an MCP fixture transport for local tool tests"
     ),
     mock_skills: bool = typer.Option(
         False, "--mock-skills", help="Use mock skills (skip actual MCP connections)"
@@ -289,6 +281,9 @@ def run_command(
       {"name": "Test 2", "input": {"query": "bye"}}
     ]
     """
+    if mock_oauth:
+        raise typer.BadParameter("--mock-oauth is retired. Use an MCP fixture transport for local tool tests.")
+
     # 1. Environment Loading
     env_path = os.path.join(path, ".env")
     abs_env_path = os.path.abspath(env_path)

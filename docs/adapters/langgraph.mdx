@@ -29,7 +29,16 @@ Charm loads the compiled graph and invokes it with the input payload from the St
 
 If your graph requires durable state, the Charm SDK provides automatic checkpointing when used with an external memory provider. 
 
-When you configure `runtime.memory.provider: supabase`, the platform automatically injects a `CharmSupabaseCheckpointer` into your LangGraph execution. This eliminates the need for custom database logic—every step of your graph's state is transparently serialized and persisted. In the event of a system upgrade, network disconnect, or runner restart, the next invocation automatically rehydrates the latest graph state to resume the asynchronous workflow seamlessly, ensuring strict fault tolerance.
+For a graph builder, the adapter requests a checkpointer from the configured memory
+provider and passes it when compiling the graph. Availability depends on the provider
+and its credentials; precompiled graphs retain their own persistence configuration.
+The presence of a saver alone does not prove crash recovery, pending-write handling,
+or manual Pause support. Do not expose platform database credentials to Agent code.
+
+Conversation Resume after Stop instead uses a verified free-form input declared through
+`runtime.capabilities.resume_input_key`, shared with other adapters. It creates a new
+execution with interruption records; it does not call LangGraph's native checkpoint
+resume automatically. See [Conversation Resume](/guides/custom-runtimes#conversation-resume).
 
 ## Tips
 

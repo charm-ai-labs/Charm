@@ -1,0 +1,144 @@
+{
+  "schema_version": "1",
+  "id": "discord",
+  "version": "1.0.0",
+  "display_name": "Discord",
+  "origins": [
+    "https://discord.com"
+  ],
+  "oauth": {
+    "provider": "discord"
+  },
+  "tools": [
+    {
+      "name": "get-user",
+      "description": "Read the connected Discord account identity.",
+      "method": "GET",
+      "url": "https://discord.com/api/v10/users/@me",
+      "scopes": [
+        "identify"
+      ],
+      "properties": {},
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-guilds",
+      "description": "List the connected user's Discord servers. Does not grant bot access.",
+      "method": "GET",
+      "url": "https://discord.com/api/v10/users/@me/guilds",
+      "scopes": [
+        "guilds"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        },
+        "after": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-channels",
+      "description": "List channels in the Discord server authorized for Charm Bot.",
+      "method": "GET",
+      "url": "https://discord.com/api/v10/guilds/{guild_id}/channels",
+      "scopes": [
+        "identify",
+        "guilds"
+      ],
+      "properties": {
+        "guild_id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "guild_id"
+      ],
+      "body": false,
+      "bot": true,
+      "read_only": true
+    },
+    {
+      "name": "get-channel-messages",
+      "description": "Read messages in an authorized Discord server channel.",
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/{channel_id}/messages",
+      "scopes": [
+        "identify",
+        "guilds"
+      ],
+      "properties": {
+        "channel_id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "channel_id"
+      ],
+      "body": false,
+      "bot": true,
+      "read_only": true
+    },
+    {
+      "name": "send-message",
+      "description": "Post a message in an authorized Discord server channel.",
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/{channel_id}/messages",
+      "scopes": [
+        "identify",
+        "guilds"
+      ],
+      "properties": {
+        "channel_id": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "channel_id",
+        "content"
+      ],
+      "body": true,
+      "bot": true,
+      "read_only": false
+    }
+  ],
+  "logo_png": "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"
+}

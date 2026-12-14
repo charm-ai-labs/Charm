@@ -205,21 +205,16 @@ runtime:
 # ------------------------------------------------------------------
 # 4. Authentication
 # ------------------------------------------------------------------
-# Declare if your agent needs user's OAuth tokens.
-# NOTE: Use the official scope strings defined by the provider.
+# Declare installed Connector tools, not raw provider tokens or arbitrary scopes.
 auth:
+  mode: mcp
   providers:
-    # [OAuth: Google]
     - name: "google"
-      scopes: 
-        - "https://www.googleapis.com/auth/calendar.readonly"
-        - "https://www.googleapis.com/auth/gmail.send"
-
-    # [OAuth: GitHub]
+      connector_version: "1.0.1"
+      tools: [list-calendar-list, send-message]
     - name: "github"
-      scopes: 
-        - "repo"
-        - "read:user"
+      connector_version: "1.0.0"
+      tools: [get-repository]
 
 # ------------------------------------------------------------------
 # 5. Governance (Policies)

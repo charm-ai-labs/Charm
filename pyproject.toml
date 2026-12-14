@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "charmos"
-version = "0.5.2"
+version = "0.6.0"
 description = "The Unified Application Layer for Agentic Intelligence"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,16 +16,20 @@ dependencies = [
     "typer>=0.9.0",
     "rich>=13.0.0",
     "httpx>=0.25.0",
+    "certifi>=2026.10.18",
+    "anyio>=4.14.2,<5",
+    "PyJWT>=2.14.0,<3",
     "tomlkit>=0.12.0",
     "pydantic>=2.0.0",
+    "jsonschema>=4.20,<5",
     "pyyaml>=6.0",
     "supabase>=2.0.0",
-    "gitpython>=3.1.0",
+    "gitpython>=3.1.59",
     "python-dotenv>=1.0.0",
     "pyperclip>=1.8.0",
     "google-cloud-run",
     "google-cloud-logging",
-    "mcp"
+    "mcp>=1.30.0,<2"
 ]
 
 [project.urls]
@@ -45,7 +49,7 @@ crewai = [
     "crewai",
 ]
 openclaw = [
-    "mcp",
+    "mcp>=1.30.0,<2",
 ]
 runner = [
     "docker>=7.0.0",
@@ -102,3 +106,4 @@ dev = [
 [tool.setuptools.package-data]
 "charm" = ["py.typed"]
 "charm.contracts" = ["*.json"]
+"charm.connectors" = ["connector.schema.json", "builtin/*.json"]

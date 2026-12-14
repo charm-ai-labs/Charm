@@ -1,4 +1,5 @@
-FROM ucmind/charm-base:latest
+ARG BASE_IMAGE=ucmind/charm-base:latest
+FROM ${BASE_IMAGE}
 
 RUN uv pip install -e ".[crewai]" \
     "crewai[tools]>=0.28.0" \

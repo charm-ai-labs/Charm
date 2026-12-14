@@ -2,13 +2,14 @@ name: Build Runtime Images (Production)
 
 on:
     workflow_dispatch:
-    push:
-        branches:
-            - main
-        paths:
-            - 'src/**'
-            - 'docker/Dockerfile*'
-            # Run manually to validate workflow-only changes without publishing on unrelated CI edits.
+        inputs:
+            sdk_sha:
+                description: Exact SDK commit from the verified main staging candidate
+                required: true
+                type: string
+concurrency:
+    group: runtime-images-production
+    cancel-in-progress: false
 
 env:
     PROJECT_ID: charm-cloud-runner-prod
@@ -22,9 +23,21 @@ permissions:
 
 jobs:
     build-runtimes:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Require a reviewed main SDK commit
+              env:
+                  SDK_SHA: ${{ inputs.sdk_sha }}
+              run: |
+                  set -euo pipefail
+                  [[ "$SDK_SHA" =~ ^[0-9a-f]{40}$ ]]
+                  git merge-base --is-ancestor "$SDK_SHA" origin/main
+                  git checkout --detach "$SDK_SHA"
 
             # WIF credentials do not always flow into Docker via `gcloud auth configure-docker`
             # on GH-hosted runners; use OAuth access-token login (recommended pattern for Artifact Registry).
@@ -43,29 +56,45 @@ jobs:
                   username: 'oauth2accesstoken'
                   password: '${{ steps.auth.outputs.access_token }}'
 
-            - name: "Build & Push Base Image"
-              run: |
-                  docker build -f docker/Dockerfile.base -t ucmind/charm-base:latest .
-                  docker tag ucmind/charm-base:latest ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-base:prod
-                  docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-base:prod
-                  
-                  # Publish to GHCR for community to use as base
-                  OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-                  echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin || true
-                  docker tag ucmind/charm-base:latest ghcr.io/$OWNER/charm-base:latest
-                  docker push ghcr.io/$OWNER/charm-base:latest || echo "GHCR push failed, requires 'packages: write' permission in Workflow settings"
+            - name: Set up Cloud SDK
+              uses: google-github-actions/setup-gcloud@v3
 
-            - name: "Build & Push LangChain Image"
+            - name: Build verified versioned runtime images
+              env:
+                  SDK_SHA: ${{ inputs.sdk_sha }}
               run: |
-                  docker build -f docker/Dockerfile.langchain -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-langchain:prod .
-                  docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-langchain:prod
+                  set -euo pipefail
+                  prefix="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}"
+                  for runtime in base langchain crewai openclaw; do
+                      image="$prefix/runner-$runtime:sha-$SDK_SHA"
+                      if gcloud artifacts docker images describe "$image" --format=json > "$RUNNER_TEMP/runtime-image.json" 2>/dev/null; then
+                          docker pull "$image"
+                      else
+                          if [[ "$runtime" == base ]]; then
+                              docker build --label "org.opencontainers.image.revision=$SDK_SHA" -f docker/Dockerfile.base -t "$image" .
+                          else
+                              docker build --label "org.opencontainers.image.revision=$SDK_SHA" \
+                                  --build-arg "BASE_IMAGE=$prefix/runner-base:sha-$SDK_SHA" \
+                                  -f "docker/Dockerfile.$runtime" -t "$image" .
+                          fi
+                          docker push "$image"
+                      fi
+                      actual=$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
+                      [[ "$actual" == "$SDK_SHA" ]]
+                      docker run --rm "$image" python -c 'from mcp import ClientSession; from mcp.client.streamable_http import streamable_http_client; import inspect; assert "http_client" in inspect.signature(streamable_http_client).parameters'
+                      printf '%s\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+                  done
 
-            - name: "Build & Push CrewAI Image"
+            # Publish to GHCR for community to use as base, without moving latest.
+            - name: Publish versioned community base image
+              env:
+                  SDK_SHA: ${{ inputs.sdk_sha }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
-                  docker build -f docker/Dockerfile.crewai -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-crewai:prod .
-                  docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-crewai:prod
-
-            - name: "Build & Push OpenClaw Image"
-              run: |
-                  docker build -f docker/Dockerfile.openclaw -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-openclaw:prod .
-                  docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-openclaw:prod
+                  set -euo pipefail
+                  owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+                  printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+                  source="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/runner-base:sha-$SDK_SHA"
+                  target="ghcr.io/$owner/charm-base:sha-$SDK_SHA"
+                  docker tag "$source" "$target"
+                  docker push "$target"

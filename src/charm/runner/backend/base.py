@@ -25,6 +25,10 @@ class RunConfig(BaseModel):
 
 
 class ExecutionBackend(ABC):
+    async def cancel(self, run_id: str) -> bool:
+        """Stop this backend's specific execution and confirm it has stopped."""
+        return False
+
     @abstractmethod
     async def stream_logs(self, config: RunConfig) -> AsyncGenerator[str, None]:
         if False:

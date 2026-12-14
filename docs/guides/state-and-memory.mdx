@@ -7,6 +7,10 @@ By default, Charm uses **local file-backed memory** (`runtime.memory.provider: l
 
 For Redis, PostgreSQL, or other backends, install a **memory plugin** or use the built-in `supabase` provider where configured.
 
+Persistent conversation memory does not by itself provide manual Pause or reliable
+recovery of an interrupted execution. Conversation Resume after Stop is a separate,
+verified input contract; see [Conversation Resume](/guides/custom-runtimes#conversation-resume).
+
 ## Configuring a provider
 
 ```yaml

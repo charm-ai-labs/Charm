@@ -85,7 +85,7 @@ charm run
 charm run --json '{"query": "Summarize the latest AI trends"}'
 
 # Simulate the exact cloud container environment locally
-charm run --docker --mock-oauth
+charm run --docker
 ```
 
 | Option | Shorthand | Description |
@@ -95,7 +95,7 @@ charm run --docker --mock-oauth
 | `--json` | | Send a complex, deeply-nested raw JSON payload. |
 | `--input-file`| `-f` | Provide a path to a JSON file containing a list of structured test cases to bulk-run logic tests. |
 | `--docker` | | **Advanced:** Boots a real-time local Docker container strictly mimicking the production `ucmind/runner-base` environment, mounting your code, and outputting server-sent events (SSE). |
-| `--mock-oauth` | | Injects dummy OAuth tokens (`GOOGLE_OAUTH_TOKEN`, etc.) into your environment. |
+
 | `--mock-skills` | | Forces the executor to bypass actual MCP skill connections for isolated unit testing. |
 
 ---

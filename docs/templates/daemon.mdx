@@ -43,9 +43,14 @@ runtime:
 
 ## OAuth Credentials
 
-Declare user-authorized integrations in `auth.providers`. The runner resolves access tokens for each job and passes them to the job process, so new machine configurations do not keep user OAuth tokens. When a job encounters a machine with credentials saved by the older runner, the runner removes those credentials from the machine configuration and restarts it before dispatching the job.
+Declare `auth.mode: mcp` and explicit Connector tools. The Runner supplies a scoped
+session only to the job process, not the persistent machine configuration. Older machine
+credentials are scrubbed before dispatch. Provider tokens remain server-side. Sessions
+currently expire after 15 minutes without renewal: long-lived daemons must complete
+their integration operations within that lifetime and cannot assume permanent access.
 
-Use a staging account to verify that the daemon can complete a provider operation using OAuth alone. Then disconnect in the Store and check that a later run requires reconnection. See [OAuth & Identity](/platform/oauth) for how disconnection affects tokens already in use.
+Use staging to verify a real provider operation and disconnect/reconnect behavior.
+See [OAuth & Identity](/platform/oauth).
 
 ## Auto-Recovery & Persistence
 

@@ -44,6 +44,9 @@ class CharmWrapper:
         charm_callback = CharmCallbackHandler(shared_state=stream_state, telemetry_manager=telemetry)
 
         try:
+            from ..runner.continuation import prepare_resume_inputs
+
+            inputs = prepare_resume_inputs(inputs, self.config)
             # Execute via Adapter
             result = self.adapter.invoke(inputs, callbacks=[charm_callback])
             telemetry.dispatch("on_run_end", run_id="local", outputs=result)

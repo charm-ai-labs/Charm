@@ -1,4 +1,5 @@
-FROM ucmind/charm-base:latest
+ARG BASE_IMAGE=ucmind/charm-base:latest
+FROM ${BASE_IMAGE}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \

@@ -2,6 +2,7 @@ import ast
 import importlib.util
 import inspect
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -133,12 +134,12 @@ def _validate_auth_providers(config: CharmConfig) -> List[str]:
     if not config.auth:
         return errors
 
-    valid_provider_names = ["google", "github", "notion", "slack", "intercom", "custom"]
-
     for provider in config.auth.providers:
         # Check provider name
-        if provider.name not in valid_provider_names and not provider.name.startswith("custom:"):
-            errors.append(f"Auth provider '{provider.name}' may not be recognized. Consider: {', '.join(valid_provider_names)}")
+        # Catalog and operator-created integration IDs are open-ended. An offline
+        # CLI cannot decide whether the target environment has enabled an App.
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,255}", provider.name) and not provider.name.startswith("custom:"):
+            errors.append(f"Auth provider '{provider.name}' must match a configured Nango integration ID (letters, numbers, dashes or underscores).")
 
     return errors
 

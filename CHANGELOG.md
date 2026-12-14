@@ -1,0 +1,57 @@
+# Changelog
+
+## 0.6.0 — 2026-12-14
+
+- Refresh the development lockfile to the current SDK and dependency constraints.
+  Production runtime builds use Python 3.12. The optional CrewAI dependency graph
+  on Python 3.10 still resolves Pillow 12.3; it is not certified by the production
+  image checks and requires separate remediation before security-sensitive use.
+
+- Require patched GitPython (>=3.1.59) for repository operations, including installations
+  that inherit an older runtime environment.
+
+- Require a manual production runtime-image build from an exact SDK commit on main.
+  Version runtime tags by SDK commit and verify image revision and MCP compatibility;
+  Core merges no longer replace production runtime tags automatically.
+
+- Publish a developer-facing supported-App/tool matrix and explicit request/contribution
+  paths, distinguishing bundled coverage from deployment availability.
+
+- **Breaking:** Retire raw OAuth token authentication in hosted publishing and execution.
+  OAuth Agents must explicitly use MCP mode and reviewed tool allowlists. Historical
+  pinned/rollback versions are blocked too. Migrate code and publish a verified new
+  version before upgrading the platform; unpublish Agents awaiting a larger rewrite.
+- Add Google Connector 1.0.1 with read-only account identity and a migrated interactive
+  chat example retaining conversation history and managed LLM access. Update manifests
+  pinned to Google Connector 1.0.0 before activating the new package. Provider grants
+  stay on the broker. The CLI's existing Git URL credential stripping is regression-tested.
+
+- Add declarative Connector packages, five built-in OAuth/tool examples, exact community
+  connector version declarations, offline validation/install commands and an optional
+  Linear example. Operator-reviewed packages drive tool policy, branding, scopes and
+  request/response checks without executing third-party plugin code.
+
+- Require patched certifi, AnyIO and PyJWT versions for TLS trust/hostname validation
+  and asymmetric-key validation in authentication dependencies.
+
+- Document self-hosted scoped MCP tools, per-Agent permission approval, five-provider
+  operation coverage, session boundaries and migration from token-mode Agents. The
+  existing MCP manifest and client contract also work with the self-hosted endpoint.
+
+- Require the compatible MCP v1 maintenance line (`>=1.30.0,<2`) so inherited older
+  installations cannot fail against current Pydantic or lack the Streamable HTTP
+  client API. Test real imports instead of only mocked connection results.
+
+- Discover operator-installed self-hosted Connectors through the platform catalog.
+  Custom integration IDs remain supported without a hardcoded offline allowlist.
+
+- Add a framework-independent conversation Resume contract through
+  `runtime.capabilities.resume_input_key`. The SDK and Runner normalize original task,
+  recent conversation, partial output and interruption records into that verified
+  free-form input. Ordinary invocations retain their existing inputs.
+- Emit correlated tool start/completion/failure metadata without arguments or results.
+- Resume starts a new execution; it does not freeze processes or guarantee exactly-once
+  provider writes. Existing Agents retain Run and Stop until continuation support is
+  verified and declared. No generic Pause capability is enabled.
+- Deploy the server-only Resume context migration and matching Runner SDK/API/worker
+  before enabling Store clients.

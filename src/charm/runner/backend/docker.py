@@ -6,7 +6,7 @@ import re
 import tempfile
 import time
 from collections import deque
-from typing import AsyncGenerator, Dict
+from typing import Any, AsyncGenerator, Dict
 
 try:
     import docker
@@ -50,6 +50,7 @@ class LogRedactor:
 
 class DockerBackend(ExecutionBackend):
     def __init__(self):
+        self._containers: Dict[str, Any] = {}
         if not _docker_available or docker is None:
             raise RuntimeError("Docker SDK missing. Install 'pip install docker'.")
         assert docker is not None  # narrows type for mypy after the guard above
@@ -130,12 +131,16 @@ class DockerBackend(ExecutionBackend):
                 # cap_drop=["ALL"],
                 # security_opt=["no-new-privileges"],
             )
+            self._containers[config.run_id] = container
 
             logs_iterator = container.logs(stream=True, follow=True, stdout=True, stderr=True)
 
             buffer = ""
 
-            for chunk in logs_iterator:
+            while True:
+                chunk = await asyncio.to_thread(next, logs_iterator, None)
+                if chunk is None:
+                    break
                 decoded_chunk = chunk.decode("utf-8", errors="replace")
                 buffer += decoded_chunk
 
@@ -198,16 +203,25 @@ class DockerBackend(ExecutionBackend):
             yield sse_pack("error", f"Docker Execution Error: {str(e)}")
 
         finally:
+            self._containers.pop(config.run_id, None)
             if container:
                 try:
                     container.remove(force=True)
                 except Exception:
                     pass
 
-            yield sse_pack(
-                "internal_run_finished",
-                {"exit_code": exit_code, "duration_ms": int((time.time() - start_time) * 1000)},
-            )
+        yield sse_pack(
+            "internal_run_finished",
+            {"exit_code": exit_code, "duration_ms": int((time.time() - start_time) * 1000)},
+        )
+
+    async def cancel(self, run_id: str) -> bool:
+        container = self._containers.get(run_id)
+        if container is None:
+            return False
+        await asyncio.to_thread(container.stop, timeout=2)
+        await asyncio.to_thread(container.wait)
+        return True
 
     async def cleanup(self, run_id: str):
         pass

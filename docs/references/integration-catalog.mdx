@@ -1,0 +1,98 @@
+---
+title: Supported Apps & Tools
+description: Check available third-party integrations, request a missing App, or contribute a Connector.
+---
+
+Charm uses operator-reviewed Connector packages and self-hosted Nango. An Agent
+selects installed tools; users Connect their account and approve the Agent's access.
+Provider credentials stay on the platform. Integrations use the configured self-hosted broker.
+
+## Release and deployment availability
+
+This page describes the current Connector implementation, which has not yet been
+published in an SDK release or promoted to production. Use a source/platform version
+containing this feature. The packages below are bundled implementations, not a promise
+that every hosted deployment has enabled them. Check the target deployment's catalog
+before publishing an Agent.
+
+## Included Apps and tools
+
+| App | Integration ID | Connector version | Available tools |
+| --- | --- | --- | --- |
+| Google | `google` | `1.0.1` | `get-userinfo`, `get-profile`, `list-messages`, `get-message`, `send-message`, `list-calendar-list`, `list-events`, `create-event` |
+| Slack | `slack` | `1.0.0` | `get-team-info`, `list-channels`, `get-channel-history`, `send-message` |
+| GitHub | `github` | `1.0.0` | `get-repository`, `list-issues`, `create-issue` |
+| Notion | `notion` | `1.0.0` | `get-bot-user`, `search`, `get-page`, `list-block-children`, `create-page` |
+| Discord | `discord` | `1.0.0` | `get-user`, `list-guilds`, `list-channels`, `get-channel-messages`, `send-message` |
+
+These five packages define 25 tools. Supporting an App covers the listed operations,
+not every API action offered by that service. For example, GitHub repository/issue tools
+do not automatically provide pull-request or repository-administration tools.
+
+Google includes basic account identity, Gmail and Calendar operations. Discord account
+OAuth and Bot installation are separate: channel/message tools require a verified server
+installation and the appropriate resource access. Provider policies, account permissions
+and installation requirements still apply. A bundled write tool is not a claim that all
+write operations, workspaces and execution modes have passed end-to-end acceptance.
+
+See the five read-only Agents in `examples/self-hosted-connections` and the complete
+[Connector development guide](/guides/connectors).
+
+## Which path should a developer take?
+
+| Your requirement | What to do | Who enables it? |
+| --- | --- | --- |
+| An included App and an installed tool | Declare its ID, exact Connector version and tools in `charm.yaml`; implement the MCP call. | The platform already provides the integration; the user Connects/Allows it. |
+| An included App, but an operation is missing | Request the operation or contribute a reviewed package change with the required API/scopes and tests. | Platform maintainers review and deploy the updated package. |
+| Another App | Request support or contribute a new Connector package and setup instructions. | Platform maintainers configure its OAuth App, install the package and verify it before enabling it. |
+| Your own self-hosted Charm deployment | Install a reviewed package and configure your own provider OAuth App/Nango integration. | You are the operator and handle configuration, deployment and acceptance. |
+
+Publishing an Agent with a new provider name does not install a Connector or register
+an OAuth App. Running the local install command does not modify Charm's hosted servers.
+Ordinary end users are never asked to create developer Apps or provide platform secrets.
+
+## Discover the enabled catalog
+
+Authenticated users can inspect the target deployment through these server routes:
+
+- `GET /api/integrations/catalog?search=slack&page=0&limit=100`
+- `GET /api/integrations/catalog?provider=slack`
+- `GET /api/integrations/catalog?provider=slack&tools=1`
+
+Send the signed-in user's bearer token. Follow pagination for list responses and use
+the returned exact integration ID, `connector_version` and tool names. A valid manifest
+is not proof that its package or version is installed. Unsupported integrations cannot
+execute and are not automatically sent to another broker.
+
+## Request an App or operation
+
+Open a [Connector feature request](https://github.com/charm-ai-labs/Charm/issues/new?template=feature_request.yaml)
+with a title such as `[Feature]: Connector request: Service name`. Search existing
+requests first, then include:
+
+- The App name and a link to its public API/authentication documentation.
+- The Agent use case and exact operations needed, distinguishing reads from writes.
+- The minimum proposed permissions and resources, such as selected repositories or channels.
+- Any known public-installation, provider-review or account-plan requirements.
+- Whether you can contribute a Connector and help test with an appropriate test account.
+
+A request starts review; it does not immediately enable the integration or promise a
+release date. Do not attach client secrets, access/refresh tokens, `.env` files or user data.
+
+## Contribute the implementation
+
+Follow [Build a Connector](/guides/connectors). Submit the versioned JSON package,
+official-brand attribution, operator setup instructions, a minimal Agent example and
+acceptance tests in a PR. The optional `examples/connectors/linear/connector.json`
+demonstrates an additional service; its presence does not mean Linear is enabled.
+
+For hosted Charm, maintainers review destinations, permissions and behavior, configure
+the provider App in self-hosted Nango, test consent and real operations, then deploy the
+approved package. The shared Connect/Allow UI reads its metadata without a separate UI
+for each service. Special token formats or installation flows may need additional broker
+support; the initial package contract does not run arbitrary plugin handlers.
+
+Users can reuse a sufficient connection across Agents while approving each Agent's
+version/tool policy. Disconnect prevents later use of that grant; completed operations
+are not undone. Historical raw-token Agents must migrate code and publish a new MCP
+version before execution. See [OAuth & Identity](/platform/oauth).

@@ -1,0 +1,35 @@
+version: "0.4.3"
+persona:
+  name: Interactive Chat Agent
+  version: "0.2.53"
+  description: Multi-turn chat with optional account context through a scoped Google tool.
+  authors: [John]
+  license: MIT
+auth:
+  mode: mcp
+  providers:
+    - name: google
+      connector_version: "1.0.1"
+      tools: [get-userinfo]
+interface:
+  input:
+    type: object
+    required: [message]
+    properties:
+      message:
+        type: string
+        title: Message
+        x-ui-widget: textarea
+  output:
+    type: object
+runtime:
+  adapter:
+    type: custom
+    entry_point: src.main:agent
+    environment_variables:
+      models: [OPENAI_API_KEY]
+  mode: standard
+  lifecycle: interactive
+policies:
+  allow_internet_access: true
+  max_steps: 20

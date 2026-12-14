@@ -1,0 +1,122 @@
+{
+  "schema_version": "1",
+  "id": "slack",
+  "version": "1.0.0",
+  "display_name": "Slack",
+  "origins": [
+    "https://slack.com"
+  ],
+  "oauth": {
+    "provider": "slack"
+  },
+  "tools": [
+    {
+      "name": "get-team-info",
+      "description": "Read the connected Slack workspace.",
+      "method": "GET",
+      "url": "https://slack.com/api/team.info",
+      "scopes": [
+        "team:read"
+      ],
+      "properties": {},
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "list-channels",
+      "description": "List accessible public Slack channels.",
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.list",
+      "scopes": [
+        "channels:read"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "get-channel-history",
+      "description": "Read accessible public-channel history.",
+      "method": "GET",
+      "url": "https://slack.com/api/conversations.history",
+      "scopes": [
+        "channels:history"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "body": false,
+      "bot": false,
+      "read_only": true
+    },
+    {
+      "name": "send-message",
+      "description": "Post a message to an accessible Slack conversation.",
+      "method": "POST",
+      "url": "https://slack.com/api/chat.postMessage",
+      "scopes": [
+        "chat:write"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40000
+        },
+        "thread_ts": {
+          "type": "string",
+          "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_@.:-]{1,255}$",
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "channel",
+        "text"
+      ],
+      "body": true,
+      "bot": false,
+      "read_only": false
+    }
+  ],
+  "logo_png": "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",
+  "response_check": {
+    "success_field": "ok"
+  }
+}

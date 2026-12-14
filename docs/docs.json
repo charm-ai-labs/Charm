@@ -155,7 +155,8 @@
                             "guides/output-renderers",
                             "guides/interface",
                             "guides/state-and-memory",
-                            "guides/charmignore"
+                            "guides/charmignore",
+                            "guides/connectors"
                         ]
                     },
                     {
@@ -176,7 +177,8 @@
                             "references/overview",
                             "references/sdk",
                             "references/api",
-                            "references/manifest"
+                            "references/manifest",
+                            "references/integration-catalog"
                         ]
                     },
                     {

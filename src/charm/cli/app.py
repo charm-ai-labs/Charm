@@ -8,7 +8,7 @@ from typing import Optional
 import typer
 
 from . import state
-from .commands import auth, config, init, logs, push, run, validate
+from .commands import auth, config, connector, init, logs, push, run, validate
 
 # Initialize the main Typer application with help text.
 app = typer.Typer(
@@ -21,6 +21,7 @@ app = typer.Typer(
 # Register command groups (sub-commands).
 app.add_typer(auth.app, name="auth", help="Login, logout, and manage credentials")
 app.add_typer(config.app, name="config", help="Manage local configuration")
+app.add_typer(connector.app, name="connector", help="Validate and install reviewed OAuth connectors")
 
 # Register top-level commands.
 app.command(name="init")(init.init_command)
@@ -91,6 +92,7 @@ def check_for_updates():
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     version: Optional[bool] = typer.Option(
         None,
         "--version",
@@ -111,7 +113,8 @@ def main(
         state.DEBUG_MODE = True
         logging.basicConfig(level=logging.DEBUG)
 
-    check_for_updates()
+    if ctx.invoked_subcommand != "connector":
+        check_for_updates()
 
 
 if __name__ == "__main__":

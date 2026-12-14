@@ -5,56 +5,150 @@ summary: Securely connect your agent to user accounts via Google, GitHub, and mo
 
 OAuth lets an agent ask the user to connect an external account before the agent runs.
 
+Start with the [supported Apps and tools](/references/integration-catalog) to check
+whether your integration is included, discover the deployed tool list, or request
+an additional App. Declaring an unsupported App does not enable it automatically.
+
 ## Configure OAuth
 
 Declare providers in `charm.yaml`:
 
 ```yaml
 auth:
+  mode: mcp
   providers:
-    - name: "google"
-      scopes:
-        - openid
-        - https://www.googleapis.com/auth/userinfo.email
+    - name: google
+      connector_version: "1.0.1"
+      tools: [get-userinfo]
 ```
 
-The provider `name` must match the integration key configured in Nango. List the scopes the agent needs to perform its third-party actions.
+The provider `name` must match the integration key configured in Nango. Select explicit tools from the installed Connector. The platform derives their OAuth scopes; Agents do not receive raw provider tokens.
 
 ## User Flow
 
 1. Before a run, the Store or Mini Chat checks `auth.providers` for the selected agent version. If the user has rolled back in the Store, the check uses the installed version.
 2. Charm reuses a usable connection for the same Charm account and Nango integration key across agents. If the connection is missing or lacks a required scope, Charm asks the user to connect or grant the missing access.
 3. If Charm cannot reach Nango to verify the connection, the user can retry. If required scopes cannot be verified from the provider response, the run is blocked.
-4. The runner checks the connection and scopes again for the version it actually runs, then supplies the user's access token to the agent.
+4. The runner checks the requirements again for the version it actually runs, pins that user's connection and supplies a short-lived tool session. Legacy token manifests are rejected, including historical versions selected through rollback.
 
 ### Manage Connected Apps
 
 On the Store website, select the chain-link icon next to Notifications to open **Connected apps**. The list shows connections for your signed-in Charm account. Select the unlink action next to an app and confirm to remove the shared connection.
 
-Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new runs from fetching the token for that connection. A token already passed to a running job can remain usable until it expires or the provider revokes it.
+Agents that use that connection will ask you to reconnect on a later run. Disconnecting in Charm prevents new tool operations using that connection. Requests already sent to the provider can finish; completed actions are not undone.
 
-## Runtime Tokens
+## Self-hosted connections and scoped tools
 
-Provider access tokens are exposed as environment variables such as:
+A platform configured for self-hosted integrations uses operator-owned OAuth Apps and
+its own Nango instance. MCP Agents declare the same `auth.mode: mcp`, provider IDs and
+explicit tool names shown below. The platform derives provider scopes from its reviewed
+tool registry and the exact published Agent version. Developers select tools rather than
+supplying arbitrary OAuth scopes or HTTP destinations.
 
-- `GOOGLE_ACCESS_TOKEN`
-- `GITHUB_ACCESS_TOKEN`
-- `SLACK_ACCESS_TOKEN`
+The first implementation covers `google`, `slack`, `github`, `notion` and `discord`.
+These are bundled [Connector packages](/guides/connectors). Operators can install
+reviewed community packages through the same contract; Agents declare exact community
+`connector_version` values and installed tool names.
+Use `GET /api/integrations/catalog?provider=github&tools=1` with your signed-in bearer
+token to discover the enabled tools. Availability depends on the target deployment and
+operator App configuration.
 
-The variable name is the uppercased integration key followed by `_ACCESS_TOKEN`. An access token can carry permissions granted to the shared connection beyond those the current agent requires. Keep tokens out of agent output, logs, and persistent state.
+Before execution, users see the operations this Agent requests and approve them. Approvals
+are bound to the user, Agent version and exact tool policy. Adding tools requires another
+approval. Connections remain reusable across Agents, while each Agent has its own tool
+approval. The third-party consent page may grant broader capabilities than one tool needs;
+the platform enforces the Agent's narrower tool allowlist on every request.
 
-`NANGO_SECRET_KEY` is a server-side credential for the Store and runner. Fly.io daemon jobs receive their user token in the job environment. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials) for details.
+Agents use the same Streamable HTTP client and session environment variables described
+below. Provider tokens stay on the platform. Sessions use opaque random credentials,
+stored only as hashes, and are bound to the run, owner, selected connections and tools.
+Ended/stopping runs, expired or revoked sessions and disconnected grants reject new
+operations. Already-started provider requests can finish. Writes have no automatic retries.
+Sessions currently last 15 minutes; long-running Agents must finish their integration work
+within that lifetime. Stop and Resume create separate execution credentials.
+
+The initial tool catalog includes Gmail read/send, Calendar list/read/create, Slack
+workspace/channel reads and posting, GitHub repository/issue reads and issue creation,
+Notion identity/search/page/block reads and page creation, and Discord identity/server-list
+reads, plus installed Discord Bot channel lists, message reads and posting. Bot
+operations require a verified server installation and current server-management authority.
+Users select the server during Discord consent; each channel must belong to that server.
+The platform Bot token stays on Runner. Message-content access can require Discord intent
+approval. These flows need real installation and channel-operation acceptance. GitHub OAuth and GitHub App installation permissions require distinct operator
+setup; a GitHub App cutover must verify installation token handling before activation.
+
+The initial GitHub issue-write tool requests `public_repo` rather than automatically
+requesting broad private repository access. Private resources still require an applicable
+provider grant; an Agent's tool declaration cannot grant repository access by itself.
+
+Raw OAuth token mode is retired. To migrate an Agent, update its code to use the MCP
+endpoint and declare explicit tool allowlists, then publish and verify a new version.
+Changing only the manifest is insufficient. Preserve the Agent ID and conversation history;
+move installation pointers only after verification. Agents requiring substantial rewrites
+can be unpublished while preserving historical records. A successful OAuth login does not
+certify provider operations or framework support. See `examples/interactive-chat-agent`
+for a Google identity migration that retains multi-turn chat and managed LLM access.
+
+## Agent implementation
+
+```yaml
+auth:
+  mode: mcp
+  providers:
+    - name: github
+      connector_version: "1.0.0"
+      tools: [get-repository]
+```
+
+The self-hosted Connector must be installed and its operator-owned OAuth App configured
+in self-hosted Nango. Unsupported providers fail with a setup error. End users only
+connect their account and consent. Registering Apps,
+callbacks and distribution settings is the platform operator's responsibility.
+
+The platform derives OAuth requirements from reviewed tools. A shared provider grant can
+be broader than one Agent's allowlist; the broker enforces that narrower list on every
+call. OAuth consent identity comes from the operator's registered App.
+
+The Runner creates a session for the authenticated user's connection and exposes
+`CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN`. Connect with a Streamable HTTP MCP
+client, use the session token as bearer authentication, fetch tool definitions at runtime,
+and add those tools to your Agent's existing tools. Declaring MCP mode does not by itself
+add tool support to an arbitrary framework or Agent implementation.
+
+The SDK requires the compatible MCP v1 maintenance line (`mcp>=1.30.0,<2`). Older
+inherited MCP versions can fail to import against current Pydantic and can lack the
+`streamable_http_client(..., http_client=...)` API. Runtime images must test those
+actual imports during build; a successful Connect does not verify runtime dependencies.
+
+Nango management keys stay on the platform servers. Raw proxy access is disabled, and
+only the declared integrations and tools are available. Session credentials are scoped
+to one run and are not persisted in a daemon's machine configuration.
+
+Sessions expire after 15 minutes, including preparation. The Runner attempts early
+revocation after the run ends or Stop is acknowledged. Closing the browser does not
+revoke a session for work still running; expiry also bounds access when cleanup fails.
+Longer executions need session renewal, which this initial mode does not implement.
+Completed provider actions are not undone by Stop or revocation.
+
+See `examples/nango-mcp-agent` in the SDK repository for a read-only GitHub example.
+Moving an integration to a different broker requires a new connection; grants do not
+automatically move between environments or broker instances.
+
+## Retired token contracts
+
+Publishing and execution reject OAuth manifests that omit `auth.mode: mcp` or use
+`mode: tokens`. Raw provider access/refresh tokens, client secrets, platform management
+keys and Bot tokens belong only on trusted servers. Non-OAuth Agents are unchanged.
+Historical versions remain stored, but cannot bypass this rule through pinned installs
+or rollback. Operators must stage the migration before promoting this breaking change.
 
 ## Local Testing
 
-Use mock OAuth in a local Docker run to test code that accepts fixture tokens:
-
-```bash
-charm run . --json '{"message": "Test"}' --docker --mock-oauth
-```
-
-The CLI supplies dummy variables such as `GOOGLE_OAUTH_TOKEN`, whereas the hosted runner supplies `GOOGLE_ACCESS_TOKEN`. Use a fixture under the hosted variable name when testing code that expects it. Verify actual provider access with a test account in staging.
+Use an MCP test transport with fixture responses to test tool calls without real user
+grants. The old `--mock-oauth` token fixture option is retired. Verify actual consent,
+per-Agent approval and a real read-only operation in staging; fixture success alone
+cannot certify a provider integration.
 
 ## Production Notes
 
-Production OAuth requires provider-side configuration, such as Google Cloud OAuth consent screen settings and redirect URIs.
+Production requires operator-owned provider Apps with correct consent screens, callbacks and distribution settings. Validate real user consent and a tool call before making a Connector available. Staging and production grants are separate; passing staging does not configure the production provider App.

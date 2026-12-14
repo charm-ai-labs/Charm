@@ -1,0 +1,226 @@
+---
+title: Build a Connector
+description: Add an operator-reviewed third-party OAuth connection and scoped tools without editing the Store or broker.
+---
+
+Connectors are versioned JSON packages for Charm's self-hosted integration backend.
+They describe a service's OAuth provider, fixed API destinations, tools, scopes and
+branding. They contain no executable plugin code or credentials. Nango manages the
+OAuth exchange and refresh; Charm approves and enforces each Agent's tool access.
+
+This feature requires an SDK and platform deployment containing the Connector commands.
+It is unreleased until the corresponding SDK release. A provider's OAuth App setup and
+normal-user consent remain necessary; installing a package does not grant access.
+
+For the current App/tool list and the choice between using an existing integration,
+requesting support or contributing a package, start with the
+[Integration Catalog](/references/integration-catalog). A hosted contribution must
+be reviewed and enabled by platform maintainers before users can connect it.
+
+## Built-in examples
+
+The SDK bundles complete examples in `src/charm/connectors/builtin/`:
+
+| Package | Tools | Authentication and resources |
+| --- | ---: | --- |
+| `google.json` | 8 | Account identity, Gmail read/send and Calendar list/read/create through user OAuth. |
+| `slack.json` | 4 | Workspace/public-channel reads and posting through the configured Slack token identity. |
+| `github.json` | 3 | Repository/issue reads and issue creation; public issue writes request `public_repo`. |
+| `notion.json` | 5 | Identity, search, shared-page/block reads and child-page creation. |
+| `discord.json` | 5 | Account identity/server list plus installed Bot channel reads/posting. |
+
+Each includes its official brand mark as a bounded PNG. Source attribution is in
+`src/charm/connectors/builtin/README.md`. GitHub App installation-token issuance is
+not implemented by the initial GitHub package. Discord uses a dedicated built-in
+installation policy; another connector cannot opt into that policy or obtain its Bot token.
+
+The runnable read checks in `examples/self-hosted-connections` cover all five packages.
+They pair normal Connect/Allow with one provider operation through the self-hosted
+broker, without raw credentials. The interactive chat migration is in
+`examples/interactive-chat-agent`.
+
+## Start with an additional service
+
+`examples/connectors/linear/connector.json` is a sixth, optional example. It performs
+one fixed read-only GraphQL query using the connected user's OAuth token. It is not
+enabled merely because it exists in the repository.
+
+```json
+{
+  "schema_version": "1",
+  "id": "linear",
+  "version": "1.0.0",
+  "display_name": "Linear",
+  "origins": ["https://api.linear.app"],
+  "oauth": {"provider": "linear"},
+  "response_check": {"error_field": "errors"},
+  "tools": [{
+    "name": "get-viewer",
+    "description": "Read the connected Linear user's ID and name.",
+    "method": "POST",
+    "url": "https://api.linear.app/graphql",
+    "scopes": ["read"],
+    "body": true,
+    "read_only": true,
+    "properties": {},
+    "body_defaults": {"query": "query CharmViewer { viewer { id name } }"}
+  }]
+}
+```
+
+Validate from a source checkout containing this feature:
+
+```bash
+charm connector validate examples/connectors/linear/connector.json
+charm connector list
+```
+
+Validation loads no `.env`, makes no provider requests and executes no package code.
+The output identifies the version, digest and tool count. It does not certify OAuth
+App ownership, provider approval or real API behavior.
+
+## Package fields
+
+The authoritative contract is `src/charm/connectors/connector.schema.json`.
+
+- `id` is the integration ID used by the Agent and by Nango's integration `unique_key`.
+- `version` is an exact semantic version. One version of an ID is installed per deployment.
+- `origins` lists fixed public HTTPS origins. Tool paths can use required string
+  placeholders, such as `/repos/{owner}/{repo}`. Hostnames cannot be supplied by an Agent.
+- `oauth.provider` names the Nango authentication template used to create the integration.
+  It can differ from the package ID, which is useful for operator-defined integration aliases.
+- `oauth.authorization_params` contains reviewed provider-specific values such as an
+  audience. It cannot override state, callback, client credentials, scope or PKCE fields.
+- `oauth.scope_implications` optionally maps broader provider scopes to covered scopes.
+  This describes the provider's documented rules; it does not grant additional access.
+- `headers` permits static Accept, Content-Type and API-version headers, never credentials.
+- `logo_png` is optional base64 PNG data, at most 100KB and 512px per edge. Provide a
+  correctly attributed official mark for a hosted contribution; do not use a guessed logo.
+- Each tool defines `method`, `url`, `scopes`, argument `properties`, `required`, `body`
+  and `read_only`. Arguments use JSON Schema inside the existing `input` envelope.
+  `read_only` is a descriptive annotation, not proof the request cannot write.
+- `body_defaults` supplies fixed request fields which cannot overlap Agent inputs.
+  The Linear example uses it to prevent the Agent from replacing the approved query
+  with an arbitrary GraphQL mutation.
+- `response_check.success_field` requires a root boolean field to equal true;
+  `response_check.error_field` treats a nonempty root error field as failure. This
+  supports APIs such as Slack and GraphQL which can report failure with HTTP 200.
+
+Files, tool counts, schemas, nesting and responses have size limits. Duplicate fields,
+conflicting IDs, symlinks, schema references, credential headers and IP/local destinations
+are rejected. This validation complements operator review; it is not a sandbox or a
+guarantee that an arbitrary package is trustworthy.
+String arguments require `maxLength`, arrays require `maxItems`, and nested objects
+must set `additionalProperties: false`. Arbitrary regular expressions are not accepted;
+use the reviewed identifier/base64 patterns from the built-ins, or `enum`, `const` and
+supported formats. This prevents community patterns from adding regex backtracking
+work to user-controlled broker requests.
+
+## Operator installation
+
+For a self-hosted deployment, review the package's destinations, scope mappings,
+read/write behavior, argument constraints, branding and license. Then install it into
+an explicit directory:
+
+```bash
+charm connector install examples/connectors/linear/connector.json --directory ./installed-connectors
+charm connector list --directory ./installed-connectors
+```
+
+Installation refuses conflicting IDs instead of overwriting an existing policy. Package
+upgrades should be reviewed and staged in a new deployment artifact. The current loader
+does not download packages, run pip hooks, watch directories or accept Agent uploads.
+
+Copy the approved directory into the Runner API image or mount it read-only, set
+`CHARM_CONNECTOR_DIR` to its path, and restart/redeploy the API with the matching SDK.
+For example, an operator's image can include:
+
+```dockerfile
+COPY installed-connectors/ /opt/charm/connectors/
+ENV CHARM_CONNECTOR_DIR=/opt/charm/connectors
+```
+
+Configure the corresponding Nango integration separately, using the package `id` as
+`unique_key`, `oauth.provider` as provider and operator-owned OAuth App credentials.
+Keep credentials in Nango/Secret storage, never in the package, Agent or source control.
+Configure callbacks, capabilities, API enablement and external distribution as required
+by that service. Ordinary end users connect and consent in Charm; they do not register Apps.
+
+### Provider App readiness
+
+A valid package and a successful redirect to a provider do not establish that users
+can authorize it. Register the exact callback URL shown by the selected self-hosted
+Nango environment, for example `https://oauth.example.com/oauth/callback`. Use separate
+test and production credentials where possible; never replace a production callback
+to make a staging test work or enable wildcard redirects as a shortcut.
+
+| Built-in | Operator setup to verify before acceptance |
+| --- | --- |
+| Google | Enable the APIs used by the tools, configure consent audience and test users where applicable, register the callback and complete any required scope verification. See [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server). |
+| GitHub | Register the callback on the exact OAuth App whose Client ID Nango uses. A `redirect_uri` mismatch is an App configuration failure before consent. GitHub supports multiple callback URLs; preserve existing URLs and keep matching narrow. See [GitHub callback configuration](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). |
+| Slack | Configure OAuth redirect URLs and the required token/scopes. Enable **Manage Distribution → Share Your App with Other Workspaces → Activate Public Distribution** for external-workspace testing. An undistributed App fails with `invalid_team_for_non_distributed_app` outside its original workspace. Workspace admin approval and Marketplace requirements still apply. See [Slack distribution](https://docs.slack.dev/app-management/distribution/). |
+| Notion | Use an OAuth connection with **Any workspace** installation scope, the required capabilities and the correct callback. Users select shared pages during consent. An internal workspace token is not a public OAuth install flow. See [Notion public connections](https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview). |
+| Discord | Register the callback and configure account OAuth. For Bot tools, also configure Guild Install, Public Bot, Require OAuth2 Code Grant, the reviewed permissions and any required message-content intent approval. Account consent alone does not verify a Bot installation. See [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2). |
+
+Test with a normal user outside the App's original development workspace where the
+provider permits it. Verify consent, the exact declared tool operation, connection
+reuse and Disconnect/reconnect separately. Record incomplete provider setup as blocked;
+do not classify it as a verified connector or ask end users to supply platform credentials.
+
+If Nango lacks the authentication template, an optional `oauth.template` can describe
+the supported OAuth2 URL/format fields. Export it with:
+
+```bash
+charm connector nango-template path/to/connector.json
+```
+
+The operator must review and merge this output into the self-hosted Nango provider
+configuration and redeploy Nango using its documented deployment process. The command
+does not modify Nango, replace its catalog or register an OAuth App. Provider-specific
+token formats, non-bearer authentication and custom Bot/installation policies can need
+additional reviewed broker support; version 1 does not execute arbitrary handlers.
+
+## Agent declaration and tool use
+
+Merge this auth fragment into a complete Agent manifest:
+
+```yaml
+auth:
+  mode: mcp
+  providers:
+    - name: linear
+      connector_version: "1.0.0"
+      tools: [get-viewer]
+```
+
+Community integrations must pin `connector_version`; an unavailable version fails
+before execution. The five built-ins accept the preceding unpinned declarations for
+compatibility, but exact versions are recommended for new Agents. Use installed tool
+names from `GET /api/integrations/catalog?provider=linear&tools=1`.
+
+The Agent uses the existing MCP endpoint and short-lived execution token supplied by
+Runner, then calls `linear__get-viewer` with `{"input": {}}`. See the working
+`examples/nango-mcp-agent` client and [OAuth & Identity](/platform/oauth). The Agent
+must inspect tool errors and required response fields rather than assuming HTTP success.
+
+Store displays the package's name, logo and requested operations through the same
+Connect/Allow UI. No provider-specific Store implementation is required. Users can
+reuse their connection across Agents while approving each Agent's tool policy.
+
+The package digest participates in approval and session policies. Changing a package
+requires approval again and invalidates sessions based on the old policy after the
+new deployment starts. Disconnect and Stop reject later requests; already-dispatched
+operations may finish. Sessions currently expire after 15 minutes without renewal.
+
+## Contribute to a hosted Charm platform
+
+Submit the JSON package, brand-source attribution, operator setup instructions and
+tests to the platform maintainers. A hosted deployment enables only reviewed packages;
+publishing an Agent or running the local install command does not install a connector
+onto somebody else's server. Maintainers provision and protect the appropriate OAuth
+App, then validate staging before enabling it for users.
+
+Acceptance should cover normal-user consent, real read/controlled write operations,
+missing scopes, resource boundaries, grant reuse, a second user's isolation, policy
+changes, expiry, Stop, Disconnect/reconnect and every claimed execution mode. Mocked
+tests prove contract behavior, not that a provider has approved public distribution.

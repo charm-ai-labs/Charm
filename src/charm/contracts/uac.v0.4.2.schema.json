@@ -3,6 +3,12 @@
     "AuthConfig": {
       "description": "Global authentication requirements for the agent.",
       "properties": {
+        "mode": {
+          "const": "mcp",
+          "description": "Use scoped MCP tools; raw OAuth token injection is no longer supported",
+          "title": "Mode",
+          "type": "string"
+        },
         "providers": {
           "items": {
             "$ref": "#/$defs/AuthProvider"
@@ -11,12 +17,29 @@
           "type": "array"
         }
       },
+      "required": [
+        "mode"
+      ],
       "title": "AuthConfig",
       "type": "object"
     },
     "AuthProvider": {
       "description": "Configuration for OAuth requirements.",
       "properties": {
+        "connector_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact installed Connector version for scoped tools",
+          "title": "Connector Version"
+        },
         "name": {
           "description": "Provider name (e.g. 'google', 'github', 'twitter')",
           "title": "Name",
@@ -28,6 +51,14 @@
             "type": "string"
           },
           "title": "Scopes",
+          "type": "array"
+        },
+        "tools": {
+          "description": "Explicit platform tool allowlist in MCP mode",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
           "type": "array"
         }
       },
@@ -154,17 +185,17 @@
     "MemoryConfig": {
       "description": "Configuration for the state/memory storage plugin.",
       "properties": {
-        "provider": {
-          "default": "local",
-          "description": "The memory provider plugin name (e.g., 'local', 'redis', 'postgres').",
-          "title": "Provider",
-          "type": "string"
-        },
         "config": {
           "additionalProperties": true,
           "description": "Provider-specific configuration (e.g., connection URLs).",
           "title": "Config",
           "type": "object"
+        },
+        "provider": {
+          "default": "local",
+          "description": "The memory provider plugin name (e.g., 'local', 'redis', 'postgres').",
+          "title": "Provider",
+          "type": "string"
         }
       },
       "title": "MemoryConfig",
@@ -173,6 +204,18 @@
     "OpenClawConfig": {
       "description": "Configuration specific to the OpenClaw runtime engine.",
       "properties": {
+        "auto_install_dependencies": {
+          "default": true,
+          "description": "If True, recursively installs requirements.txt/package.json found in local skills.",
+          "title": "Auto Install Dependencies",
+          "type": "boolean"
+        },
+        "model": {
+          "default": "gpt-4o",
+          "description": "The LLM model ID to use (e.g. gpt-4o, claude-3-5-sonnet).",
+          "title": "Model",
+          "type": "string"
+        },
         "system_prompt": {
           "anyOf": [
             {
@@ -186,23 +229,11 @@
           "description": "The core personality or instruction set for the agent (writes to IDENTITY.md).",
           "title": "System Prompt"
         },
-        "model": {
-          "default": "gpt-4o",
-          "description": "The LLM model ID to use (e.g. gpt-4o, claude-3-5-sonnet).",
-          "title": "Model",
-          "type": "string"
-        },
         "temperature": {
           "default": 0.0,
           "description": "LLM sampling temperature.",
           "title": "Temperature",
           "type": "number"
-        },
-        "auto_install_dependencies": {
-          "default": true,
-          "description": "If True, recursively installs requirements.txt/package.json found in local skills.",
-          "title": "Auto Install Dependencies",
-          "type": "boolean"
         }
       },
       "title": "OpenClawConfig",
@@ -211,17 +242,23 @@
     "Persona": {
       "description": "Identity and metadata for Store display and Search.",
       "properties": {
-        "name": {
-          "description": "The public name of the agent shown in the store",
-          "title": "Name",
-          "type": "string"
+        "assets": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StoreAssets"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
-        "version": {
-          "default": "0.1.0",
-          "description": "Semantic version (e.g. 1.0.0)",
-          "pattern": "^\\d+\\.\\d+\\.\\d+$",
-          "title": "Version",
-          "type": "string"
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authors",
+          "type": "array"
         },
         "description": {
           "description": "Short tagline for card view (max 100 chars)",
@@ -241,12 +278,16 @@
           "description": "Long markdown description for the detail page",
           "title": "Full Description"
         },
-        "authors": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Authors",
-          "type": "array"
+        "license": {
+          "default": "Free",
+          "description": "Usage license (e.g. 'Proprietary', 'MIT')",
+          "title": "License",
+          "type": "string"
+        },
+        "name": {
+          "description": "The public name of the agent shown in the store",
+          "title": "Name",
+          "type": "string"
         },
         "tags": {
           "items": {
@@ -255,22 +296,12 @@
           "title": "Tags",
           "type": "array"
         },
-        "license": {
-          "default": "Free",
-          "description": "Usage license (e.g. 'Proprietary', 'MIT')",
-          "title": "License",
+        "version": {
+          "default": "0.1.0",
+          "description": "Semantic version (e.g. 1.0.0)",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "title": "Version",
           "type": "string"
-        },
-        "assets": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StoreAssets"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         }
       },
       "required": [
@@ -287,23 +318,6 @@
           "default": true,
           "title": "Allow Internet Access",
           "type": "boolean"
-        },
-        "human_in_the_loop": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/HumanInTheLoop"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "max_steps": {
-          "default": 20,
-          "description": "Max execution steps",
-          "title": "Max Steps",
-          "type": "integer"
         },
         "budget_limit": {
           "default": 0.0,
@@ -324,6 +338,23 @@
           "default": null,
           "description": "Optional serverless execution timeout override in seconds.",
           "title": "Execution Timeout Seconds"
+        },
+        "human_in_the_loop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HumanInTheLoop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_steps": {
+          "default": 20,
+          "description": "Max execution steps",
+          "title": "Max Steps",
+          "type": "integer"
         }
       },
       "title": "Policies",
@@ -332,16 +363,6 @@
     "Pricing": {
       "description": "Commercial model for the Charm Store.",
       "properties": {
-        "model": {
-          "default": "free",
-          "enum": [
-            "free",
-            "subscription",
-            "one_time"
-          ],
-          "title": "Model",
-          "type": "string"
-        },
         "amount": {
           "default": 0.0,
           "description": "Price in USD",
@@ -364,6 +385,16 @@
           "default": null,
           "title": "Billing Period"
         },
+        "model": {
+          "default": "free",
+          "enum": [
+            "free",
+            "subscription",
+            "one_time"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
         "trial": {
           "anyOf": [
             {
@@ -382,11 +413,6 @@
     "RuntimeAdapter": {
       "description": "Instructs the Loader how to bootstrap this agent.",
       "properties": {
-        "type": {
-          "description": "The specific SDK adapter to use",
-          "title": "Type",
-          "type": "string"
-        },
         "entry_point": {
           "anyOf": [
             {
@@ -403,6 +429,11 @@
         "environment_variables": {
           "$ref": "#/$defs/EnvVars",
           "description": "Required env vars to be injected"
+        },
+        "type": {
+          "description": "The specific SDK adapter to use",
+          "title": "Type",
+          "type": "string"
         }
       },
       "required": [
@@ -419,6 +450,20 @@
           "description": "If True, the agent manages its own chat history (UI will hide thread switching).",
           "title": "Manages Own History",
           "type": "boolean"
+        },
+        "resume_input_key": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A free-form string input that consumes conversation continuation context. Declare only after verifying Stop followed by Resume does not blindly replay actions.",
+          "title": "Resume Input Key"
         }
       },
       "title": "RuntimeCapabilities",
@@ -428,26 +473,6 @@
       "properties": {
         "adapter": {
           "$ref": "#/$defs/RuntimeAdapter"
-        },
-        "skills": {
-          "description": "List of MCP Skills to mount.",
-          "items": {
-            "$ref": "#/$defs/SkillConfig"
-          },
-          "title": "Skills",
-          "type": "array"
-        },
-        "telemetry": {
-          "description": "List of telemetry exporter names to enable.",
-          "items": {
-            "type": "string"
-          },
-          "title": "Telemetry",
-          "type": "array"
-        },
-        "memory": {
-          "$ref": "#/$defs/MemoryConfig",
-          "description": "Configuration for persistent memory and state storage."
         },
         "capabilities": {
           "anyOf": [
@@ -496,6 +521,26 @@
           ],
           "title": "Lifecycle",
           "type": "string"
+        },
+        "memory": {
+          "$ref": "#/$defs/MemoryConfig",
+          "description": "Configuration for persistent memory and state storage."
+        },
+        "skills": {
+          "description": "List of MCP Skills to mount.",
+          "items": {
+            "$ref": "#/$defs/SkillConfig"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "telemetry": {
+          "description": "List of telemetry exporter names to enable.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Telemetry",
+          "type": "array"
         }
       },
       "required": [
@@ -507,6 +552,12 @@
     "SkillConfig": {
       "description": "Configuration for an external Skill/MCP Server.",
       "properties": {
+        "config": {
+          "additionalProperties": true,
+          "description": "Environment variables or config overrides for this skill",
+          "title": "Config",
+          "type": "object"
+        },
         "name": {
           "description": "Unique identifier for the skill (e.g. 'google-search')",
           "title": "Name",
@@ -529,12 +580,6 @@
           "default": null,
           "description": "Specific version or commit hash",
           "title": "Version"
-        },
-        "config": {
-          "additionalProperties": true,
-          "description": "Environment variables or config overrides for this skill",
-          "title": "Config",
-          "type": "object"
         }
       },
       "required": [
@@ -547,19 +592,6 @@
     "StoreAssets": {
       "description": "Visual assets for the Storefront.",
       "properties": {
-        "icon": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "URL to square icon (512x512)",
-          "title": "Icon"
-        },
         "banner": {
           "anyOf": [
             {
@@ -572,6 +604,19 @@
           "default": null,
           "description": "URL to wide banner image",
           "title": "Banner"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "URL to square icon (512x512)",
+          "title": "Icon"
         },
         "screenshots": {
           "description": "List of screenshot URLs",
@@ -587,11 +632,6 @@
     },
     "TrialConfig": {
       "properties": {
-        "enabled": {
-          "default": false,
-          "title": "Enabled",
-          "type": "boolean"
-        },
         "days": {
           "anyOf": [
             {
@@ -604,6 +644,11 @@
           ],
           "default": null,
           "title": "Days"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
         }
       },
       "title": "TrialConfig",
@@ -611,39 +656,6 @@
     }
   },
   "properties": {
-    "version": {
-      "description": "Contract version (Compatible with 0.4.x SDK)",
-      "pattern": "^0\\.4(\\.\\d+)?$",
-      "title": "Version",
-      "type": "string"
-    },
-    "id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "Unique UUID for the agent. Generated by CLI.",
-      "title": "Id"
-    },
-    "persona": {
-      "$ref": "#/$defs/Persona"
-    },
-    "pricing": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Pricing"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
     "auth": {
       "anyOf": [
         {
@@ -663,11 +675,24 @@
       "title": "Goals",
       "type": "array"
     },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Unique UUID for the agent. Generated by CLI.",
+      "title": "Id"
+    },
     "interface": {
       "$ref": "#/$defs/InterfaceConfig"
     },
-    "runtime": {
-      "$ref": "#/$defs/RuntimeConfig"
+    "persona": {
+      "$ref": "#/$defs/Persona"
     },
     "policies": {
       "anyOf": [
@@ -679,6 +704,26 @@
         }
       ],
       "default": null
+    },
+    "pricing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Pricing"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeConfig"
+    },
+    "version": {
+      "description": "Contract version (Compatible with 0.4.x SDK)",
+      "pattern": "^0\\.4(\\.\\d+)?$",
+      "title": "Version",
+      "type": "string"
     },
     "workflow": {
       "anyOf": [
@@ -701,6 +746,5 @@
     "runtime"
   ],
   "title": "CharmConfig",
-  "type": "object",
-  "$id": "https://charm.ai/contracts/uac.v0.4.2.schema.json"
+  "type": "object"
 }

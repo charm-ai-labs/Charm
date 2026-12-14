@@ -63,6 +63,7 @@ class CloudRunBackend(ExecutionBackend):
             raise ValueError("Missing GOOGLE_CLOUD_PROJECT environment variable.")
 
         self.jobs_client = run_v2.JobsAsyncClient()
+        self._executions: Dict[str, str] = {}
         self.logging_client = cloud_logging.Client(project=self.project_id)
         self.parent = f"projects/{self.project_id}/locations/{self.region}"
         self.storage_bucket = os.getenv("CHARM_USER_BUCKET_NAME")
@@ -290,6 +291,7 @@ class CloudRunBackend(ExecutionBackend):
             operation = await self.jobs_client.run_job(request=run_request)
 
             execution_name = operation.metadata.name
+            self._executions[config.run_id] = execution_name
             execution_id = execution_name.split("/")[-1]
             logger.info(f"[CloudRun] Tailing logs for execution: {execution_name}")
 
@@ -444,13 +446,22 @@ class CloudRunBackend(ExecutionBackend):
             yield sse_pack("error", f"Cloud Infrastructure Error: {str(e)}")
 
         finally:
+            self._executions.pop(config.run_id, None)
             if job_name:
                 force_delete = os.environ.get("CHARM_DELETE_JOB_AFTER_RUN", "").lower() in ("1", "true", "yes")
                 if force_delete:
-                    yield sse_pack("status", "Cleaning up resources...")
                     await self.cleanup(job_name)
                 else:
                     logger.info(f"[CloudRun] Keeping job for reuse: {job_name}")
+
+    async def cancel(self, run_id: str) -> bool:
+        execution_name = self._executions.get(run_id)
+        if not execution_name or run_v2 is None:
+            return False
+        executions = run_v2.ExecutionsAsyncClient()
+        operation = await executions.cancel_execution(name=execution_name)
+        await operation.result(timeout=30)
+        return True
 
     async def cleanup(self, job_name_or_run_id: str):
         if "/jobs/" not in job_name_or_run_id:

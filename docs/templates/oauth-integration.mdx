@@ -19,42 +19,27 @@ Use this pattern when an agent needs user-authorized access to external services
 
 ## Configuration Surface
 
-Document these fields:
-
-- `auth.providers`
-- `auth.providers[].name`
-- `auth.providers[].scopes`
-- provider-specific access token environment variables
-
-Example:
+Declare `auth.mode: mcp`, the installed provider ID, its `connector_version` and an
+explicit `tools` allowlist. Do not declare OAuth scopes directly in the Agent.
 
 ```yaml
 auth:
+  mode: mcp
   providers:
     - name: google
-      scopes:
-        - openid
-        - https://www.googleapis.com/auth/userinfo.email
-        - https://www.googleapis.com/auth/userinfo.profile
+      connector_version: "1.0.1"
+      tools: [get-userinfo]
 ```
 
-See [OAuth & Identity](/platform/oauth) for scope checks, connection reuse, and how users disconnect an app.
-
-## Runtime Environment
-
-After the user connects an account, the runner can inject provider tokens into the agent runtime. For example:
-
-- `GOOGLE_ACCESS_TOKEN`
-- `GITHUB_ACCESS_TOKEN`
-- `SLACK_ACCESS_TOKEN`
-
-The exact token name depends on the provider name. For daemon agents, see [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
+The Runner supplies `CHARM_NANGO_MCP_URL` and `CHARM_NANGO_SESSION_TOKEN` for an
+MCP client. Provider access tokens stay on trusted servers. See [OAuth & Identity](/platform/oauth)
+and the SDK's `examples/interactive-chat-agent` for executable migration guidance.
 
 ## Production Requirements
 
 OAuth requires both the Store and runner to use the same Nango environment:
 
-- Store OAuth flow uses `NEXT_PUBLIC_NANGO_HOST` and `NEXT_PUBLIC_NANGO_PUBLIC_KEY`.
+- Store and Runner use the same self-hosted backend and installed Connector packages.
 - Store and runner servers use `NANGO_SERVER_URL` and `NANGO_SECRET_KEY`. Keep the secret in those trusted services.
 
 Provider settings must also be configured in the provider dashboard, such as Google Cloud OAuth client settings for Google integrations.
@@ -70,7 +55,7 @@ charm push
 
 - The agent version includes `auth.providers` in `charm.yaml`.
 - With a staging account that has no connection, the Store opens the OAuth modal and the provider redirects back successfully.
-- A second agent using the same integration and scopes reuses the connection. A different Charm account has its own connection.
+- A second agent using the same integration and sufficient provider grant reuses the connection. A different Charm account has its own connection.
 - A connection missing a required scope prompts for more access. A temporary Nango failure prompts a retry.
-- The agent completes a test operation with its OAuth token. For Fly.io, run this check in daemon mode.
+- The agent completes a test operation through its scoped MCP session. For Fly.io, run this check in daemon mode.
 - After disconnecting in **Connected apps**, a later run asks to reconnect.

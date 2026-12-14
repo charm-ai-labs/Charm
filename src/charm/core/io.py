@@ -68,6 +68,14 @@ class CharmEmitter:
         """Emit a tool usage event for billing."""
         CharmEmitter._write("tool_usage", {"tool": tool, "count": count})
 
+    @staticmethod
+    def emit_tool_progress(tool: str, phase: str, call_id: str = ""):
+        """Record observed execution metadata without arguments or tool results."""
+        import os
+
+        if os.getenv("CHARM_RESUME_ENABLED") == "1":
+            CharmEmitter._write("execution_progress", {"tool": tool, "phase": phase, "call_id": call_id})
+
 
 class StdoutInterceptor:
     """Hijacks sys.stdout to prevent raw prints from breaking the event protocol."""
