@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.6.0 — 2026-12-14
+## 0.6.1 — 2026-12-14
 
-- Refresh the development lockfile to the current SDK and dependency constraints.
-  Production runtime builds use Python 3.12. The optional CrewAI dependency graph
-  on Python 3.10 still resolves Pillow 12.3; it is not certified by the production
-  image checks and requires separate remediation before security-sensitive use.
+- Require Python 3.11 or newer and refresh the development lockfile. This removes
+  the Python 3.10 CrewAI dependency branch that selected unpatched Pillow 12.3.
+  Production runtime builds continue to use Python 3.12. Version 0.6.1 supersedes
+  the 0.6.0 TestPyPI-only candidate; no 0.6.0 production package was published.
 
 - Require patched GitPython (>=3.1.59) for repository operations, including installations
   that inherit an older runtime environment.
