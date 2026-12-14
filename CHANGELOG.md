@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Refresh the development lockfile to the current SDK and dependency constraints.
+  Production runtime builds use Python 3.12. The optional CrewAI dependency graph
+  on Python 3.10 still resolves Pillow 12.3; it is not certified by the production
+  image checks and requires separate remediation before security-sensitive use.
+
+- Require patched GitPython (>=3.1.59) for repository operations, including installations
+  that inherit an older runtime environment.
+
 - Require a manual production runtime-image build from an exact SDK commit on main.
   Version runtime tags by SDK commit and verify image revision and MCP compatibility;
   Core merges no longer replace production runtime tags automatically.
