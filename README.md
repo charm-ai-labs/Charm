@@ -20,7 +20,7 @@ For a step-by-step walk through of Charm concepts and code, check out [overview]
 
 ### Installation
 
-Charm is available on PyPI. We recommend using [uv](https://github.com/astral-sh/uv) for the best experience.
+Charm is available on PyPI and requires Python **3.11 or newer**. We recommend using [uv](https://github.com/astral-sh/uv) for the best experience.
 
 #### Standard Setup (For Agent Development)
 

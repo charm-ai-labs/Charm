@@ -37,7 +37,7 @@ Every pull request should include:
 
 1. Prerequisites
 
-- Python **3.10+**
+- Python **3.11+**
 - `git`
 - [uv](https://github.com/astral-sh/uv)
 
