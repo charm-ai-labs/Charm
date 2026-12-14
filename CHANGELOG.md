@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-14
 
 - Refresh the development lockfile to the current SDK and dependency constraints.
   Production runtime builds use Python 3.12. The optional CrewAI dependency graph
@@ -54,4 +54,4 @@
   provider writes. Existing Agents retain Run and Stop until continuation support is
   verified and declared. No generic Pause capability is enabled.
 - Deploy the server-only Resume context migration and matching Runner SDK/API/worker
-  before enabling Store clients. This change does not publish a new package release.
+  before enabling Store clients.
