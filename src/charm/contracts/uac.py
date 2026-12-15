@@ -177,6 +177,9 @@ class RuntimeCapabilities(BaseModel):
             "Declare only after verifying Stop followed by Resume does not blindly replay actions."
         ),
     )
+    data_schema: Optional[str] = Field(
+        None, min_length=1, description="Persistent data compatibility identifier for managed version switches."
+    )
     manages_own_history: bool = Field(
         False, 
         description="If True, the agent manages its own chat history (UI will hide thread switching)."

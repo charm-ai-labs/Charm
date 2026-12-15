@@ -1,6 +1,6 @@
 ---
 title: Version Control & Upgrades
-summary: Manage agent versions, semantic versioning, and the agentic merge upgrade process.
+summary: Manage agent versions, semantic versioning, and staged updates.
 ---
 
 Charm versions are driven by the agent manifest and the published bundle.
@@ -20,11 +20,17 @@ Use semantic versioning where possible:
 - minor: new compatible features,
 - major: breaking changes.
 
-## Agentic Merge Upgrade Process
+## Distribution
 
-Charm uses an intelligent "Agentic Merge" approach for OTA updates to preserve your local workspace modifications while applying new bundle changes. 
+Use `charm push --draft --release-notes "Describe the user-visible changes"` to register a candidate. A pending version needs platform review. Approval leaves it in draft. In Studio, choose private testing, an opt-in beta, a percentage rollout or stable. Invite testers by account ID. Existing testers must opt into beta. Keep an existing stable release available during a rollout.
 
-For detailed information on how this process works under the hood, including execution logic and fallback mechanisms, see the [Agentic Merge documentation](../platform/agentic-merge).
+Each account stays in the same group as exposure increases. Pause stops new offers. Withdrawal blocks new executions, including Resume. Neither operation reverses an installed update or interrupts an active task. Promote a known working release separately when needed.
+
+Compatible, verified same-major updates can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
+
+## Persistent workspaces
+
+OpenClaw uses a [workspace update](../platform/agentic-merge). For Hermes and other persistent runtimes, declare the same nonempty `runtime.capabilities.data_schema` identifier only after verifying that both versions can read and write the same data. Missing or different identifiers block managed switching. A daemon restart affects all conversations.
 
 ## Upgrade Safety
 

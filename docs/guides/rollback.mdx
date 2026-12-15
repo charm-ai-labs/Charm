@@ -5,6 +5,12 @@ summary: Revert your agent to a previous version using workspace snapshots.
 
 Rollback restores users or agents to a safer previous state when an upgrade fails or produces unexpected behavior.
 
+Open **Versions & updates** and review the target release. Reverting pauses automatic updates. Turn automatic updates back on explicitly when ready. A new chat uses the selected version. Existing conversations can still refer to their original release.
+
+For OpenClaw, review the backup timestamp and workspace before confirming. A restore can replace newer workspace edits. A daemon shares the workspace across conversations. An individual conversation can only use its own backup. Legacy backups without a verified digest cannot be restored through this flow. If recovery is required, stop and contact support.
+
+Hermes switches compatible versions only. This does not reset memory, skills or the session database.
+
 ## When to Use Rollback
 
 Use rollback when:

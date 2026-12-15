@@ -138,52 +138,6 @@ class FlyIoBackend(ExecutionBackend):
                     return os.path.isdir(oc) and bool(os.listdir(oc))
                 except Exception:
                     return False
-            def _clear_openclaw_home():
-                import shutil
-                oc=_openclaw_home()
-                if not os.path.isdir(oc):
-                    return
-                for name in os.listdir(oc):
-                    pth=os.path.join(oc,name)
-                    if os.path.isdir(pth):
-                        shutil.rmtree(pth,ignore_errors=True)
-                    else:
-                        try:os.remove(pth)
-                        except Exception:pass
-            def _apply_snapshot_restore(tf,ws):
-                import shutil,tempfile
-                names=tf.getnames()
-                prefixed=any(n.startswith("workspace/") or n.startswith("openclaw/") for n in names)
-                if not prefixed:
-                    tf.extractall(ws)
-                    return
-                oc=_openclaw_home()
-                os.makedirs(oc,exist_ok=True)
-                _clear_openclaw_home()
-                with tempfile.TemporaryDirectory() as tmp:
-                    tf.extractall(tmp)
-                    wsrc=os.path.join(tmp,"workspace")
-                    if os.path.isdir(wsrc):
-                        for name in os.listdir(wsrc):
-                            src=os.path.join(wsrc,name)
-                            dst=os.path.join(ws,name)
-                            if os.path.isdir(src):
-                                if os.path.exists(dst):
-                                    shutil.rmtree(dst,ignore_errors=True)
-                                shutil.copytree(src,dst)
-                            else:
-                                shutil.copy2(src,dst)
-                    osrc=os.path.join(tmp,"openclaw")
-                    if os.path.isdir(osrc):
-                        for name in os.listdir(osrc):
-                            src=os.path.join(osrc,name)
-                            dst=os.path.join(oc,name)
-                            if os.path.isdir(src):
-                                if os.path.exists(dst):
-                                    shutil.rmtree(dst,ignore_errors=True)
-                                shutil.copytree(src,dst)
-                            else:
-                                shutil.copy2(src,dst)
             class H(BaseHTTPRequestHandler):
                 def log_message(self,*a):pass
                 def do_GET(self):
@@ -246,7 +200,7 @@ class FlyIoBackend(ExecutionBackend):
                                 CANCELLED.discard(rid)
                 def _handle_post(self):
                     if self.path=="/restore":
-                        if SECRET and self.headers.get("X-Daemon-Secret")!=SECRET:
+                        if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
                             self.send_response(401)
                             self.end_headers()
                             return
@@ -273,19 +227,14 @@ class FlyIoBackend(ExecutionBackend):
                             except Exception:pass
                         import shutil,tarfile
                         emit(json.dumps({"type":"status","content":"Restoring workspace from snapshot..."}))
-                        os.makedirs(ws,exist_ok=True)
-                        for name in os.listdir(ws):
-                            if name==".snapshots":continue
-                            pth=os.path.join(ws,name)
-                            if os.path.isdir(pth):shutil.rmtree(pth,ignore_errors=True)
-                            else:
-                                try:os.remove(pth)
-                                except Exception:pass
-                        _clear_openclaw_home()
                         resolved=_resolve_snapshot_archive(snap_path,snap_url,snap_paths_json)
                         if resolved:
-                            with tarfile.open(resolved,"r:gz") as tf:
-                                _apply_snapshot_restore(tf,ws)
+                            expected=p.get("digest") or p.get("env",{}).get("CHARM_BACKUP_DIGEST")
+                            try:
+                                restore_backup(ws,resolved,expected)
+                            except Exception:
+                                emit(json.dumps({"type":"error","content":"Backup verification or restore failed"}))
+                                return
                             emit(json.dumps({"type":"status","content":"Workspace restored successfully."}))
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
@@ -297,7 +246,7 @@ class FlyIoBackend(ExecutionBackend):
                         self.send_response(404)
                         self.end_headers()
                         return
-                    if SECRET and self.headers.get("X-Daemon-Secret")!=SECRET:
+                    if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
                         self.send_response(401)
                         self.end_headers()
                         return
@@ -331,19 +280,14 @@ class FlyIoBackend(ExecutionBackend):
                             except Exception:pass
                         import shutil,tarfile
                         emit(json.dumps({"type":"status","content":"Restoring workspace from snapshot..."}))
-                        os.makedirs(ws,exist_ok=True)
-                        for name in os.listdir(ws):
-                            if name==".snapshots":continue
-                            pth=os.path.join(ws,name)
-                            if os.path.isdir(pth):shutil.rmtree(pth,ignore_errors=True)
-                            else:
-                                try:os.remove(pth)
-                                except Exception:pass
-                        _clear_openclaw_home()
                         resolved=_resolve_snapshot_archive(snap_path,snap_url,snap_paths_json)
                         if resolved:
-                            with tarfile.open(resolved,"r:gz") as tf:
-                                _apply_snapshot_restore(tf,ws)
+                            expected=p.get("digest") or p.get("env",{}).get("CHARM_BACKUP_DIGEST")
+                            try:
+                                restore_backup(ws,resolved,expected)
+                            except Exception:
+                                emit(json.dumps({"type":"error","content":"Backup verification or restore failed"}))
+                                return
                             emit(json.dumps({"type":"status","content":"Workspace restored successfully."}))
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
@@ -362,7 +306,7 @@ class FlyIoBackend(ExecutionBackend):
                             self.wfile.flush()
                         except Exception:pass
                     marker=os.path.join(ws,".charm_installed")
-                    if burl and not os.path.isfile(marker):
+                    if burl and not os.path.isfile(marker) and not xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION"):
                         emit(json.dumps({"type":"status","content":"Installing agent bundle..."}))
                         try:
                             import urllib.request,tarfile,io
@@ -370,7 +314,9 @@ class FlyIoBackend(ExecutionBackend):
                             with urllib.request.urlopen(burl,timeout=60) as r:
                                 data=r.read()
                             with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
-                                t.extractall(ws)
+                                if any(not (entry.isfile() or entry.isdir()) or ".snapshots" in Path(entry.name).parts for entry in t.getmembers()):
+                                    raise ValueError("Invalid archive")
+                                t.extractall(ws,filter="data")
                             open(marker,"w").close()
                             emit(json.dumps({"type":"status","content":"Agent bundle ready."}))
                         except Exception as e:
@@ -382,39 +328,15 @@ class FlyIoBackend(ExecutionBackend):
                         if key.startswith("NANGO_"):env.pop(key,None)
                     upgrade_snap_ver=xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION","")
                     if upgrade_snap_ver:
-                        import tarfile as _tarfile
-                        snap_dir=os.path.join(ws,".snapshots")
-                        os.makedirs(snap_dir,exist_ok=True)
-                        snap_archive=os.path.join(snap_dir,upgrade_snap_ver+".tar.gz")
-                        oc_home=_openclaw_home()
-                        if os.path.isfile(snap_archive):
-                            emit(json.dumps({"type":"status","content":"Workspace snapshot saved."}))
-                        elif _snapshot_has_state(ws):
-                            emit(json.dumps({"type":"status","content":"Creating workspace snapshot..."}))
-                            try:
-                                with _tarfile.open(snap_archive,"w:gz") as tf:
-                                    try:
-                                        for name in os.listdir(ws):
-                                            if name==".snapshots":
-                                                continue
-                                            path=os.path.join(ws,name)
-                                            tf.add(path,arcname="workspace/"+name)
-                                    except Exception:
-                                        pass
-                                    if os.path.isdir(oc_home):
-                                        try:
-                                            for name in os.listdir(oc_home):
-                                                path=os.path.join(oc_home,name)
-                                                tf.add(path,arcname="openclaw/"+name)
-                                        except Exception:
-                                            pass
-                                emit(json.dumps({"type":"status","content":"Workspace snapshot saved."}))
-                            except Exception as e:
-                                emit(json.dumps({"type":"error","content":"Snapshot creation failed: "+str(e)}))
-                                emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
-                                return
-                        else:
-                            emit(json.dumps({"type":"status","content":"Workspace empty — snapshot skipped."}))
+                        try:
+                            digest=apply_workspace_update(ws,upgrade_snap_ver,xenv["CHARM_UPGRADE_PLAN"])
+                            emit(json.dumps({"type":"status","content":"Snapshot verified: "+digest}))
+                            emit(json.dumps({"type":"final","content":"UPGRADE_COMPLETE: verified"}))
+                            emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
+                            return
+                        except Exception:
+                            emit(json.dumps({"type":"error","content":"Backup failed"}))
+                            return
                     # Write openclaw.json so openclaw routes LLM calls through the Charm proxy.
                     # CHARM_LLM_PROXY_BASE and CHARM_LLM_PROXY_KEY are forwarded in xenv.
                     proxy_base=env.get("CHARM_LLM_PROXY_BASE","").strip()
@@ -476,6 +398,9 @@ class FlyIoBackend(ExecutionBackend):
             ThreadingHTTPServer(("0.0.0.0",8000),H).serve_forever()
         """).strip()
 
+        from pathlib import Path
+        helper = Path(__file__).parent.parent / "workspace_backup.py"
+        daemon_server_py = helper.read_text() + "\n" + daemon_server_py
         bash_script = (
             "#!/bin/bash\nset -e\nmkdir -p /workspace\n"
             "cat > /tmp/cd.py << 'PYEOF'\n"
@@ -924,6 +849,7 @@ class FlyIoBackend(ExecutionBackend):
 
         payload = {
             "workspace": config.env_vars.get("CHARM_WORKSPACE_DIR", "/workspace/agent_code"),
+            "digest": config.env_vars.get("CHARM_BACKUP_DIGEST"),
             "snapshot_path": config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH", ""),
         }
         job_timeout = aiohttp.ClientTimeout(total=config.timeout_seconds or 120)
