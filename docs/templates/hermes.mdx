@@ -73,7 +73,11 @@ charm push
 
 ## Why Daemon?
 
-Hermes agents store conversation history, auto-generated skills, and user models in an SQLite database. The `daemon` lifecycle ensures this data persists across interactions by mounting a shared workspace (`CHARM_WORKSPACE_DIR`). Without daemon mode, the database would be lost after each serverless invocation.
+Hermes agents store conversation history, auto-generated skills, and user models in an SQLite database. The `daemon` lifecycle ensures this data persists across interactions by mounting a shared workspace (`CHARM_WORKSPACE_DIR`). Serverless jobs use conversation-scoped storage and only sync changes on successful exit. They do not provide the same shared daemon session.
+
+## Updating Hermes
+
+Before publishing, test both directions with a copy of the SQLite database, memory and generated skills. Declare the same nonempty [data schema identifier](/guides/version-control#persistent-workspaces) on both releases only if each can read and write the other's data. Missing or different identifiers block managed switching. Reverting changes the running version and keeps the workspace. It does not restore an earlier database. Back up persistent data separately before any schema migration.
 
 ## Further Reading
 

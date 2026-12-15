@@ -9,8 +9,10 @@ FLY_API_BASE = "https://api.machines.dev/v1"
 
 def machine_env(env: dict[str, str]) -> dict[str, str]:
     """OAuth credentials are job-scoped and must never persist in a Fly config."""
-    return {k: v for k, v in env.items() if not k.endswith("_ACCESS_TOKEN")
-            and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL", "CHARM_NANGO_SESSION_TOKEN"}}
+    return {k: v for k, v in env.items() if k in {
+        "CHARM_DAEMON_MODE", "CHARM_USER_ID", "CHARM_AGENT_ID",
+        "CHARM_INTERNAL_SECRET", "RUNNER_DAEMON_SECRET", "CHARM_BOOTSTRAP_SCRIPT",
+    }}
 
 
 def resolve_machine_image(machine: dict[str, Any]) -> Optional[str]:

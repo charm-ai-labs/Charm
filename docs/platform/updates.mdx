@@ -1,0 +1,40 @@
+---
+title: Update an Agent
+summary: Find available releases, review changes and choose when a version takes effect.
+---
+
+These controls are available on the release preview. They change an Agent in your account. Updating the desktop application itself is a separate operation.
+
+## Find an update
+
+1. Sign in and open **My Agents · Updates** on the Store home page. Your first execution creates an installation record. Saving an Agent as a favorite alone does not install it.
+2. In **Available updates**, compare your current version with the offered version. Read the author's release notes. Open the Agent page for the full version history.
+3. Choose **Update** for a compatible release. For **Review update**, check new tools, account access, required inputs, pricing and workspace effects. Choose **Cancel** to keep the current version while it remains eligible.
+4. Check **Recently updated** for version changes. This list includes reversions. The version shown on an existing conversation may differ from the one used for a new conversation.
+
+Confirming a version change does not grant access to a connected account or complete a checkout. Review any separate authorization or payment prompt. If a data migration is required, wait for the publisher's instructions before proceeding.
+
+**Update all compatible** skips busy Agents, paused automatic updates and changes requiring review. Check the summary for failures and review the remaining items individually. A paused rollout, a private test or a limited rollout can explain why another account sees a different offer.
+
+## Keep a version
+
+Open the Agent and expand **Versions & updates**. Turn off **Automatically update compatible releases** to keep your selection. You can still update manually. Turn it back on to allow future compatible updates. After reverting, check that the control shows **Auto-updates paused**.
+
+**Join beta releases** is a separate preference. Leaving beta changes future offers. Check the current version before assuming you have returned to stable. If needed, [choose an earlier version](/guides/rollback).
+
+## When does the change take effect?
+
+| Activity | What to expect |
+| --- | --- |
+| New task or new chat | Uses the selected version or an eligible automatic update. |
+| Existing chat | Keeps its original version unless you explicitly update that workspace. Start a new chat to try the new version. |
+| Running task | Wait for it to finish before updating. |
+| Resume after Stop | Requests the stopped run's original version. A withdrawn build or incompatible workspace can prevent Resume. |
+| Shared daemon | A restart affects all conversations on that installation. Wait for the service to be ready. |
+
+## If an update fails
+
+- **Refresh status** reads the installation again if the page could not load it.
+- **Review and retry** checks the latest state first. If the update already succeeded, no second change is needed. Otherwise, read the refreshed details and choose **Confirm change**. A different target or an active operation can block the retry.
+- **Workspace recovery required** means the outcome is uncertain. Stop retrying and contact support with the Agent, versions, approximate time and conversation identifier. Keep passwords, tokens and private messages out of your report.
+- **Withdrawn** means new executions of that version are blocked. Select an eligible replacement. Start a new conversation if the original conversation is pinned to a withdrawn release.

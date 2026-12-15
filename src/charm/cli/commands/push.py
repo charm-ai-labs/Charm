@@ -153,6 +153,8 @@ def push_command(
     path: str = typer.Argument(".", help="Path to the Charm project root"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview payload without sending"),
     api_base_override: str = typer.Option(None, "--api-base", help="Override API base URL"),
+    draft: bool = typer.Option(False, "--draft", help="Register without promoting to stable"),
+    release_notes: str = typer.Option("", "--release-notes", help="User-facing changes"),
     debug: bool = typer.Option(False, "--debug", help="Enable debug mode"),
 ):
     if debug:
@@ -259,7 +261,8 @@ def push_command(
                 raise typer.Exit(code=1)
 
         console.print(" Registering version...")
-        final_payload = {"metadata": metadata_payload, "storage_path": storage_path}
+        final_payload = {"metadata": metadata_payload, "storage_path": storage_path,
+                         "draft": draft is True, "release_notes": release_notes if isinstance(release_notes, str) else ""}
 
         reg_resp = httpx.post(
             f"{api_base}/v1/agents", json=final_payload, headers=headers, timeout=30.0
@@ -267,6 +270,9 @@ def push_command(
 
         if reg_resp.status_code in [200, 201]:
             resp_data = reg_resp.json()
+            if resp_data.get("status") in ("pending", "draft"):
+                console.print("Version registered as " + resp_data["status"] + ". Not released.")
+                return
             agent_url = resp_data.get("url", "N/A")
 
             # Try auto-copy to clipboard (optional; missing xclip/wl-clipboard on Linux is OK)

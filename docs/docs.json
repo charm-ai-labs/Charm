@@ -123,6 +123,8 @@
                         "group": "Store",
                         "pages": [
                             "platform/store",
+                            "platform/updates",
+                            "guides/rollback",
                             "platform/studio",
                             "platform/listing",
                             "platform/ambient-desktop-companion",
@@ -177,6 +179,7 @@
                             "references/overview",
                             "references/sdk",
                             "references/api",
+                            "references/release-integration",
                             "references/manifest",
                             "references/integration-catalog"
                         ]

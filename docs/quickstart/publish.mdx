@@ -74,6 +74,11 @@ See [Local Run](../guides/local-run) for detailed information.
 
 #### Publishing
 
-```bash 
-charm push
+On the release preview, check [CLI support](/cli/push) and upload a draft first.
+
+```bash
+charm push . --dry-run
+charm push . --draft --release-notes "Adds a summary to exported reports"
 ```
+
+Read the registration status. Pending and draft versions do not replace stable. Follow [Version control](/guides/version-control) to test and promote the build. Only use `charm push .` without `--draft` when immediate publication is intended.
