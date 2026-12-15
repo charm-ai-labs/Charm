@@ -1915,22 +1915,23 @@
           "Notifications"
         ],
         "summary": "Get Unread Count",
-        "description": "Get unread notification count",
+        "description": "Get the signed-in account's unread reply count.",
         "operationId": "get_unread_count_v1_notifications_count_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Get Unread Count V1 Notifications Count Get"
-                }
+                "schema": {}
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/notifications": {
@@ -1939,53 +1940,31 @@
           "Notifications"
         ],
         "summary": "List Notifications",
-        "description": "List notifications",
+        "description": "Get unread_count and notifications grouped by thread. Set limit from 1 to 100.",
         "operationId": "list_notifications_v1_notifications_get",
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "type": "array",
-                  "title": "Response List Notifications V1 Notifications Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Create Notification",
-        "description": "Create notification",
-        "operationId": "create_notification_v1_notifications_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotificationCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Create Notification V1 Notifications Post"
-                }
+                "schema": {}
               }
             }
           },
@@ -2007,8 +1986,8 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Mark as Read",
-        "description": "Mark notifications as read",
+        "summary": "Mark As Read",
+        "description": "Acknowledge visible run_ids or dismiss a thread snapshot. Refresh after HTTP 409.",
         "operationId": "mark_as_read_v1_notifications_read_post",
         "requestBody": {
           "content": {
@@ -2025,11 +2004,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Mark As Read V1 Notifications Read Post"
-                }
+                "schema": {}
               }
             }
           },
@@ -2043,74 +2018,65 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
-    "/v1/notifications/{notification_id}": {
-      "put": {
+    "/v1/notifications/key": {
+      "get": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Update Notification",
-        "description": "Update notification",
-        "operationId": "update_notification_v1_notifications__notification_id__put",
-        "parameters": [
-          {
-            "name": "notification_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Notification Id"
-            }
-          }
-        ],
+        "summary": "Get Public Key",
+        "description": "Get the public VAPID key when push is enabled.",
+        "operationId": "get_public_key_v1_notifications_key_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Update Notification V1 Notifications  Notification Id  Put"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": {}
               }
             }
           }
-        }
-      },
-      "delete": {
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/device": {
+      "post": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Delete Notification",
-        "description": "Delete notification",
-        "operationId": "delete_notification_v1_notifications__notification_id__delete",
-        "parameters": [
-          {
-            "name": "notification_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Notification Id"
+        "summary": "Register Push Device",
+        "description": "Register or remove this account's push subscription.",
+        "operationId": "register_push_device_v1_notifications_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDevice"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -2122,7 +2088,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/users/me": {
@@ -2916,47 +2887,37 @@
         ],
         "title": "JobCreate"
       },
-      "NotificationCreate": {
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "title": "User Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "body": {
-            "type": "string",
-            "title": "Body"
-          },
-          "notification_type": {
-            "type": "string",
-            "title": "Notification Type",
-            "default": "info"
-          }
-        },
-        "type": "object",
-        "required": [
-          "user_id",
-          "title",
-          "body"
-        ],
-        "title": "NotificationCreate"
-      },
       "NotificationRead": {
         "properties": {
-          "notification_ids": {
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          },
+          "run_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Notification Ids"
+            "maxItems": 100,
+            "title": "Run Ids",
+            "description": "Visible saved replies only."
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot",
+            "description": "For explicit dismissal only, supply updated_at instead of run_ids."
           }
         },
         "type": "object",
         "required": [
-          "notification_ids"
+          "thread_id"
         ],
         "title": "NotificationRead"
       },
@@ -2973,6 +2934,41 @@
           "current_status"
         ],
         "title": "ProgressRequest"
+      },
+      "PushDevice": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "web",
+              "apns",
+              "wns"
+            ],
+            "title": "Platform"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "keys": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "endpoint"
+        ],
+        "title": "PushDevice"
       },
       "RollbackRequest": {
         "properties": {

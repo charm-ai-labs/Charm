@@ -1,0 +1,56 @@
+---
+title: Background replies and notifications
+summary: Find replies after reconnecting and integrate a client with the shared inbox.
+---
+
+## Leave a task running
+
+Once the service accepts your task, you can switch Agents, reload or close the page. When you return, open the original conversation. Charm checks the saved run and loads its reply. A reconnect can recover the saved result even if you missed some streaming text. Use **Stop** when you want to cancel a task.
+
+If a connection drops before you know whether a request was accepted, check the conversation and run history before sending it again. A second request can start a second billable task.
+
+## Find a reply
+
+Open the bell to see unread conversations, including tasks that failed or need input. The count represents unread replies. Several replies can share a row.
+
+- On the web, select a row to open the conversation in a new tab. You can keep working in the original tab.
+- In Mini Chat, select a row to switch to that Agent and conversation in the same window.
+- Reading a visible reply in a focused window clears it after synchronization. A hidden tab, the mobile Setup view or a page that failed to load the reply keeps it unread.
+- **Mark as read** dismisses the listed conversation up to the time shown by the server. Refresh and try again if a newer reply arrived or the connection failed.
+
+## Device notifications
+
+In the website bell menu, turn on **Device notifications** and allow notifications in the browser. Repeat for each browser profile you use. Turn the switch off to unsubscribe. The shared inbox works without permission.
+
+Web Push can deliver an alert with the site closed if your browser and operating system support background delivery. Browser restrictions, Focus settings or an expired subscription can delay or suppress alerts. The alert uses generic text. Open Charm to see the reply. Reading elsewhere updates the inbox, and an open client can clear its own device alerts when it synchronizes.
+
+In Mini Chat, **While running** means that Charm must remain open, including in the tray. Alerts after quitting require a supported signed or packaged application, registration with the operating system and a configured push provider. The inbox remains available on return.
+
+## Integrate a client
+
+Use the signed-in user's access token as a bearer token on each Runner request. Keep device subscriptions private. Never put bearer tokens in notification links or log device endpoints.
+
+1. Keep the conversation ID and the run ID from the `run_started` event. On reconnect, inspect `GET /v1/threads/{thread_id}/runs` or `GET /v1/runs/{run_id}`. Fetch the saved reply and merge by run ID. Do not replay the execution request.
+2. Use `GET /v1/notifications/count` for the badge or `GET /v1/notifications?limit=30` for the inbox. The limit accepts 1 to 100 conversations. The response contains `unread_count` and `notifications`. Each row includes `agent_slug`, `agent_id`, `thread_id`, the most recent unread `run_id` when available, `kind`, `updated_at` and `unread_count`.
+3. Open the exact conversation for the current account. Verify the Agent and thread before rendering. Treat the link as navigation only. Wait for the saved reply to be visible before acknowledging it.
+4. Send `POST /v1/notifications/read` with one of the following bodies. Use actual UUIDs and preserve the exact timestamp returned by the inbox.
+
+For one or more visible replies in the same thread, send
+
+```json
+{"thread_id":"<thread UUID>","run_ids":["<visible run UUID>"]}
+```
+
+For an explicit **Mark as read** action, send
+
+```json
+{"thread_id":"<thread UUID>","snapshot":"<updated_at>"}
+```
+
+A thread ID alone or a stale snapshot returns HTTP 409. Refresh before retrying. Keep the badge until the service confirms the write. Refresh the inbox on reconnect, focus and receipt changes.
+
+## Register a device
+
+Fetch `GET /v1/notifications/key` for the public Web Push application key and available native providers. Register the browser's PushSubscription using `POST /v1/notifications/device` with `platform` set to `web`, its `endpoint`, `keys` containing `p256dh` and `auth`, and `enabled` set to true. For native providers, use the APNs token or WNS channel URI as the endpoint and the matching platform name (`apns` or `wns`). Send the same subscription with `enabled` set to false before signing out or switching accounts. Unsubscribe the browser locally as well.
+
+Delivery is best effort. The service checks for unread replies before dispatch. A delayed alert may arrive after a read. Always refresh the inbox when opening a notification.
