@@ -7,6 +7,7 @@ import logging
 import os
 import random
 import time
+from pathlib import Path
 from typing import Any, AsyncGenerator, Dict
 
 try:
@@ -21,6 +22,7 @@ from ...core.io import EVENT_PREFIX
 from ...runner.protocol import sse_pack
 from ...runner.utils import clean_log_fallback
 from .base import ExecutionBackend, RunConfig
+from .workspace_scope import identity, job_storage
 
 logger = logging.getLogger("charm.runner.cloud_run")
 
@@ -128,8 +130,12 @@ class CloudRunBackend(ExecutionBackend):
         # Only structural settings belong to a reusable job. Per-run credentials,
         # workspace paths and update plans are supplied by execution overrides.
         provider = config.env_vars.get("CHARM_MEMORY_PROVIDER", "local")
+        account = identity(self.project_id)
+        wrapper = Path(__file__).parent.parent / "workspace_sync.py"
+        packed = base64.b64encode(gzip.compress(wrapper.read_bytes(), mtime=0)).decode()
+        launcher = "set -o pipefail; echo \"$CHARM_BOOTSTRAP_SCRIPT\" | base64 -d | gzip -dc | python3 -I -c 'import base64,gzip;exec(gzip.decompress(base64.b64decode(\"" + packed + "\")))'"
         spec_hash = hashlib.sha256(
-            f"scoped-v3|{worker_image}|{timeout_seconds}|{provider}|{self.storage_bucket}".encode()
+            f"isolated-v1|{account}|{launcher}|{worker_image}|{timeout_seconds}|{provider}|{self.storage_bucket}".encode()
         ).hexdigest()
         job_id = self._make_job_id(config.agent_id, spec_hash)
         job_fqn = f"{self.parent}/jobs/{job_id}"
@@ -142,6 +148,9 @@ class CloudRunBackend(ExecutionBackend):
             request = run_v2.GetJobRequest(name=job_fqn)
             existing = await self.jobs_client.get_job(request=request)
             logger.info(f"[CloudRun] Found existing job: {job_id}")
+            template = existing.template.template
+            if template.service_account != account or template.volumes or list(template.containers[0].args) != [launcher]:
+                raise ValueError("Unexpected job configuration") from None
             self._job_cache[job_fqn] = existing.name
             return existing.name
         except google_exceptions.NotFound:
@@ -157,7 +166,7 @@ class CloudRunBackend(ExecutionBackend):
         container: Dict[str, Any] = {
             "image": worker_image,
             "command": ["/bin/bash", "-c"],
-            "args": ["echo $CHARM_BOOTSTRAP_SCRIPT | base64 -d | gzip -dc | bash"],
+            "args": [launcher],
             "env": [
                 {"name": "PYTHONUNBUFFERED", "value": "1"},
                 {"name": "CHARM_BOOTSTRAP_SCRIPT", "value": base64.b64encode(gzip.compress(b"exit 1",mtime=0)).decode()},
@@ -174,19 +183,7 @@ class CloudRunBackend(ExecutionBackend):
         job.template.template.max_retries = 0
         job.template.template.timeout = f"{timeout_seconds}s"
 
-        memory_provider = "local"
-        if config.env_vars:
-            memory_provider = config.env_vars.get("CHARM_MEMORY_PROVIDER", "local")
-
-        if self.storage_bucket and memory_provider == "local":
-            container["volume_mounts"] = [{"name": "gcs-persistence", "mount_path": "/workspace"}]
-            job.template.template.volumes = [
-                {
-                    "name": "gcs-persistence",
-                    "gcs": {"bucket": self.storage_bucket, "read_only": False},
-                }
-            ]
-
+        job.template.template.service_account = account
         job.template.template.containers = [container]
 
         request = run_v2.CreateJobRequest(parent=self.parent, job=job, job_id=job_id)
@@ -202,6 +199,9 @@ class CloudRunBackend(ExecutionBackend):
             # The job was created by the other request — just fetch and use it.
             logger.info(f"[CloudRun] Job {job_id} already exists (race), fetching existing...")
             existing = await self.jobs_client.get_job(run_v2.GetJobRequest(name=job_fqn))
+            template = existing.template.template
+            if template.service_account != account or template.volumes or list(template.containers[0].args) != [launcher]:
+                raise ValueError("Unexpected job configuration") from None
             self._job_cache[job_fqn] = existing.name
             return existing.name
 
@@ -246,12 +246,13 @@ class CloudRunBackend(ExecutionBackend):
                 yield sse_pack("status","Workspace unchanged")
                 yield sse_pack("error","Execution payload exceeds the supported size")
                 return
+            isolated = await asyncio.to_thread(job_storage, self.storage_bucket, config)
             env_overrides = [
                 run_v2.EnvVar(name="PYTHONUNBUFFERED", value="1"),
                 run_v2.EnvVar(name="CHARM_BOOTSTRAP_SCRIPT", value=b64_script),
                 *[
                     run_v2.EnvVar(name=k, value=str(v))
-                    for k, v in config.env_vars.items()
+                    for k, v in {**config.env_vars, **isolated}.items()
                     if v is not None
                 ],
             ]
@@ -426,8 +427,8 @@ class CloudRunBackend(ExecutionBackend):
                 )
 
         except Exception as e:
-            logger.exception("Cloud Run Error")
-            yield sse_pack("error", f"Cloud Infrastructure Error: {str(e)}")
+            logger.error("Cloud Run failed (%s)", type(e).__name__)
+            yield sse_pack("error", "Cloud execution unavailable")
 
         finally:
             self._executions.pop(config.run_id, None)
