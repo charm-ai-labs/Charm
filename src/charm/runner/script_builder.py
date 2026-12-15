@@ -249,7 +249,11 @@ PYEOF
 
         helper = base64.b64encode(Path(__file__).with_name("workspace_backup.py").read_bytes()).decode()
         recovery = f"""python3 -c 'import base64,os;exec(base64.b64decode("{helper}"));ws=os.environ["CHARM_WORKSPACE_DIR"];restore_backup(ws,os.environ["CHARM_ROLLBACK_SNAPSHOT_PATH"],os.environ["CHARM_BACKUP_DIGEST"])'"""
-        backup = f"""python3 -c 'import base64,os;exec(base64.b64decode("{helper}"));print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],os.environ["CHARM_UPGRADE_PLAN"]))'"""
+        backup = f"""python3 -c 'import base64,os;exec(base64.b64decode("{helper}"))
+try:
+    print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],os.environ["CHARM_UPGRADE_PLAN"]))
+except ValueError:
+    print("unchanged")'"""
         rollback_block = """
         if [ -n "$CHARM_ROLLBACK_SNAPSHOT_PATH" ]; then
             """ + recovery + """
@@ -259,6 +263,10 @@ PYEOF
         snapshot_block = """
         if [ -n "$CHARM_UPGRADE_SNAPSHOT_VERSION" ]; then
             digest=$(""" + backup + """)
+            if [ "$digest" = unchanged ]; then
+                echo '::CHARM_EVENT::{"type":"status","content":"Workspace unchanged"}'
+                exit 1
+            fi
             echo "::CHARM_EVENT::{\\"type\\":\\"status\\",\\"content\\":\\"Snapshot verified: $digest\\"}"
             echo '::CHARM_EVENT::{"type":"final","content":"UPGRADE_COMPLETE: verified"}'
             exit 0

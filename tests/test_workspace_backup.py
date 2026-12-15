@@ -3,8 +3,8 @@ import hashlib
 import json
 import os
 import shutil
-import sys
 import subprocess
+import sys
 import tarfile
 
 import pytest
@@ -78,7 +78,11 @@ def test_real_generated_script_upgrade_and_rollback(tmp_path):
             text=True,
             capture_output=True,
             cwd=tmp_path,
-            env={"PATH": os.path.dirname(sys.executable)+os.pathsep+os.environ["PATH"], "CHARM_WORKSPACE_DIR": str(ws), **kwargs},
+            env={
+                "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ["PATH"],
+                "CHARM_WORKSPACE_DIR": str(ws),
+                **kwargs,
+            },
             timeout=10,
         )
 
@@ -132,3 +136,45 @@ def test_interrupted_restore_preserves_current_files(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         restore_backup(ws, ws / ".snapshots/backup.tar.gz", digest)
     assert (ws / "note").read_text() == "new"
+
+
+def test_daemon_update_and_restore_job(tmp_path, monkeypatch):
+    import io
+    from unittest.mock import Mock
+    from unittest.mock import patch as mock_server
+
+    patch_plan = patch()
+    daemon = base64.b64decode(FlyIoBackend._generate_bootstrap_script(None)).decode()
+    code = daemon.split("'PYEOF'\n")[1].split("\nPYEOF")[0]
+    monkeypatch.setenv("RUNNER_DAEMON_SECRET", "test-only")
+    namespace = {}
+    with mock_server("http.server.ThreadingHTTPServer"):
+        exec(compile(code, "daemon.py", "exec"), namespace)
+
+    def request(env):
+        data = json.dumps({"run_id": "test", "workspace": str(tmp_path), "env": env}).encode()
+        cls = namespace["H"]
+        handler = object.__new__(cls)
+        handler.path = "/job"
+        handler.headers = {"Content-Length": len(data), "X-Daemon-Secret": "test-only"}
+        handler.rfile = io.BytesIO(data)
+        handler.wfile = io.BytesIO()
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.do_POST()
+        return handler.wfile.getvalue()
+
+    (tmp_path / "note.md").write_text("before")
+    events = request({"CHARM_UPGRADE_SNAPSHOT_VERSION": "abc", "CHARM_UPGRADE_PLAN": patch_plan})
+    assert b"UPGRADE_COMPLETE: verified" in events
+    assert (tmp_path / "note.md").read_text() == "after"
+    archive = tmp_path / ".snapshots/abc.tar.gz"
+    events = request(
+        {
+            "CHARM_ROLLBACK_SNAPSHOT_PATH": str(archive),
+            "CHARM_BACKUP_DIGEST": archive_digest(archive),
+        }
+    )
+    assert b"ROLLBACK_RESTORE_COMPLETE" in events
+    assert (tmp_path / "note.md").read_text() == "before"

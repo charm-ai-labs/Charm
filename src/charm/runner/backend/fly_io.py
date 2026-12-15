@@ -239,7 +239,8 @@ class FlyIoBackend(ExecutionBackend):
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
                         else:
-                            emit(json.dumps({"type":"error","content":"Snapshot not found: "+snap_path}))
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Snapshot not found"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
                         return
                     if self.path!="/job":
@@ -292,7 +293,8 @@ class FlyIoBackend(ExecutionBackend):
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
                         else:
-                            emit(json.dumps({"type":"error","content":"Snapshot not found: "+snap_path}))
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Snapshot not found"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
                         return
                     self.send_response(200)
@@ -305,14 +307,19 @@ class FlyIoBackend(ExecutionBackend):
                             self.wfile.write(("data: "+d+"\n\n").encode())
                             self.wfile.flush()
                         except Exception:pass
+                    adapter=xenv.get("CHARM_RUNTIME_ADAPTER","openclaw")
+                    # Only the OpenClaw assets live in the persistent workspace.
+                    # Other runtimes load the exact registered bundle on each job.
                     marker=os.path.join(ws,".charm_installed")
-                    if burl and not os.path.isfile(marker) and not xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION"):
+                    if adapter=='openclaw' and burl and not os.path.isfile(marker) and not xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION"):
                         emit(json.dumps({"type":"status","content":"Installing agent bundle..."}))
                         try:
                             import urllib.request,tarfile,io
                             os.makedirs(ws,exist_ok=True)
                             with urllib.request.urlopen(burl,timeout=60) as r:
                                 data=r.read()
+                            if hashlib.sha256(data).hexdigest()!=xenv.get("CHARM_BUNDLE_SHA256"):
+                                raise ValueError("Bundle digest mismatch")
                             with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
                                 if any(not (entry.isfile() or entry.isdir()) or ".snapshots" in Path(entry.name).parts for entry in t.getmembers()):
                                     raise ValueError("Invalid archive")
@@ -325,7 +332,41 @@ class FlyIoBackend(ExecutionBackend):
                     base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL","CHARM_NANGO_SESSION_TOKEN"}}
                     env={**base_env,**xenv,"CHARM_WORKSPACE_DIR":ws}
                     for key in list(env):
-                        if key.startswith("NANGO_"):env.pop(key,None)
+                        if key.startswith("NANGO_") or key in {"CHARM_INTERNAL_SECRET","RUNNER_DAEMON_SECRET","CHARM_BOOTSTRAP_SCRIPT","CHARM_BUNDLE_SUPABASE_URL"}:env.pop(key,None)
+                    if adapter!="openclaw":
+                        try:
+                            import urllib.request,tarfile,io,sys
+                            with urllib.request.urlopen(burl,timeout=60) as r:
+                                data=r.read()
+                            if hashlib.sha256(data).hexdigest()!=xenv.get("CHARM_BUNDLE_SHA256"):
+                                raise ValueError("Bundle digest mismatch")
+                            os.makedirs(ws,exist_ok=True)
+                            with tempfile.TemporaryDirectory() as project:
+                                with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
+                                    if any(not (e.isfile() or e.isdir()) for e in t):
+                                        raise ValueError("Invalid bundle")
+                                    t.extractall(project,filter="data")
+                                code="from charm.core.loader import CharmLoader;import sys,json;obj=CharmLoader.load('.');res=obj.invoke(json.load(sys.stdin));print('RESULT '+json.dumps(res))"
+                                with STATE_LOCK:
+                                    if self.run_id in CANCELLED:
+                                        emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                        return
+                                    proc=subprocess.Popen([sys.executable,"-c",code],cwd=project,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+                                    ACTIVE[self.run_id]=proc
+                                stdout,_=proc.communicate(json.dumps(p["input"]).encode())
+                                with STATE_LOCK:cancelled=self.run_id in CANCELLED
+                                if cancelled:
+                                    emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                    return
+                                result=json.loads(stdout.decode().splitlines()[-1].removeprefix("RESULT "))
+                                if proc.returncode or result.get("status")!="success":
+                                    raise RuntimeError("Agent execution failed")
+                                emit(json.dumps({"type":"final","content":result["output"]}))
+                                emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
+                        except Exception:
+                            emit(json.dumps({"type":"error","content":"Daemon bundle or execution failed"}))
+                            emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
+                        return
                     upgrade_snap_ver=xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION","")
                     if upgrade_snap_ver:
                         try:
@@ -333,6 +374,10 @@ class FlyIoBackend(ExecutionBackend):
                             emit(json.dumps({"type":"status","content":"Snapshot verified: "+digest}))
                             emit(json.dumps({"type":"final","content":"UPGRADE_COMPLETE: verified"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
+                            return
+                        except ValueError:
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Conflicting or unverifiable workspace"}))
                             return
                         except Exception:
                             emit(json.dumps({"type":"error","content":"Backup failed"}))
@@ -719,6 +764,9 @@ class FlyIoBackend(ExecutionBackend):
                     machine_id = None
 
             if not machine_id:
+                if config.env_vars.get("CHARM_UPGRADE_SNAPSHOT_VERSION") or config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH"):
+                    yield sse_pack("error", "No existing daemon workspace to migrate")
+                    return
                 if not volume_id:
                     yield sse_pack("status", "Allocating persistent storage volume...")
                     volume_id, vol_err = await self.api.create_volume(session, config.agent_id, user_id)
@@ -967,7 +1015,8 @@ class FlyIoBackend(ExecutionBackend):
         forward_env = {
             k: v
             for k, v in config.env_vars.items()
-            if k.startswith("ANTHROPIC_")
+            if k.startswith("OPENROUTER_")
+            or k.startswith("ANTHROPIC_")
             or k.startswith("OPENAI_")
             or k.startswith("CHARM_")
             or k.endswith("_ACCESS_TOKEN")
@@ -976,6 +1025,7 @@ class FlyIoBackend(ExecutionBackend):
         payload = {
             "run_id": config.run_id,
             "message": message,
+            "input": config.input_payload,
             "workspace": workspace,
             "agent": "main",
             "bundle_url": bundle_url,

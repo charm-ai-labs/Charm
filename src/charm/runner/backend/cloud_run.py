@@ -124,14 +124,11 @@ class CloudRunBackend(ExecutionBackend):
         )
         worker_image = config.image or os.getenv("CHARM_WORKER_IMAGE", default_fallback)
         timeout_seconds = self._resolve_timeout_seconds(config)
-        # Include key env vars in hash so different configs create different jobs
-        env_hash = ""
-        if config.env_vars:
-            bundle_path = config.env_vars.get("CHARM_BUNDLE_GCS_PATH", "")
-            if bundle_path:
-                env_hash = hashlib.sha1(bundle_path.encode("utf-8")).hexdigest()[:8]
-        spec_hash = hashlib.sha1(
-            f"{worker_image}|{timeout_seconds}|{env_hash}".encode("utf-8")
+        # Only structural settings belong to a reusable job. Per-run credentials,
+        # workspace paths and update plans are supplied by execution overrides.
+        provider = config.env_vars.get("CHARM_MEMORY_PROVIDER", "local")
+        spec_hash = hashlib.sha256(
+            f"scoped-v2|{worker_image}|{timeout_seconds}|{provider}|{self.storage_bucket}".encode()
         ).hexdigest()
         job_id = self._make_job_id(config.agent_id, spec_hash)
         job_fqn = f"{self.parent}/jobs/{job_id}"
@@ -144,24 +141,6 @@ class CloudRunBackend(ExecutionBackend):
             request = run_v2.GetJobRequest(name=job_fqn)
             existing = await self.jobs_client.get_job(request=request)
             logger.info(f"[CloudRun] Found existing job: {job_id}")
-            # Check if job needs update (only check bundle-related vars)
-            if config.env_vars:
-                needs_update = False
-                container_spec = existing.template.template.containers[0]
-                existing_env_names = {e["name"] for e in container_spec.env}
-                # Only check for bundle path - not all runtime env vars
-                bundle_key = "CHARM_BUNDLE_GCS_PATH"
-                if bundle_key in config.env_vars:
-                    if bundle_key not in existing_env_names:
-                        needs_update = True
-                if needs_update:
-                    logger.info("[CloudRun] Job needs update, deleting and recreating...")
-                    delete_req = run_v2.DeleteJobRequest(name=job_fqn)
-                    await self.jobs_client.delete_job(request=delete_req)
-                    # Clear from cache to force recreation
-                    if job_fqn in self._job_cache:
-                        del self._job_cache[job_fqn]
-                        raise google_exceptions.NotFound("Job deleted, will recreate")
             self._job_cache[job_fqn] = existing.name
             return existing.name
         except google_exceptions.NotFound:
@@ -189,11 +168,6 @@ class CloudRunBackend(ExecutionBackend):
                 }
             },
         }
-
-        # Pass env vars from config (includes bundle path, etc.)
-        if config.env_vars:
-            for key, value in config.env_vars.items():
-                container["env"].append({"name": key, "value": value})
 
         job: Any = run_v2.Job()
         job.template.template.max_retries = 0
