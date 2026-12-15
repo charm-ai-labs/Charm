@@ -25,11 +25,15 @@ Preview without publishing:
 charm push . --dry-run
 ```
 
-## Publish
+## Register a candidate
+
+Check [CLI flag availability and bundle limits](/cli/push) first. On the release preview, use a draft to review changes before promotion.
 
 ```bash
-charm push .
+charm push . --draft --release-notes "Adds CSV export"
 ```
+
+A plain `charm push .` may publish immediately. Read the registration status and follow the [Studio release sequence](/platform/studio#releases-and-rollout).
 
 ## What Gets Bundled
 
@@ -46,7 +50,7 @@ Use `.charmignore` to exclude:
 
 ## Versioning
 
-Each published version should use a unique `persona.version` in `charm.yaml`.
+Keep the Agent ID and give each upload a unique `persona.version` in `charm.yaml`.
 
 ## After Publishing
 

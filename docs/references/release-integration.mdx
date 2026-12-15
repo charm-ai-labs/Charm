@@ -1,0 +1,76 @@
+---
+title: Integrate Agent updates
+summary: Read an installation plan, confirm a version change and verify the result.
+---
+
+Most authors only need [charm push](/cli/push) and [Studio](/platform/studio). This preview contract is for clients integrating with the Store and Runner. The Store route belongs to the signed-in Store application. It is separate from the [Runner OpenAPI specification](/references/api).
+
+Send JSON with `Content-Type: application/json` and `Authorization: Bearer <user-session>` to the appropriate trusted origin. Use the signed-in user's session for that environment. Keep service credentials and internal Worker callbacks out of clients and Agent bundles.
+
+## 1. Read the Store plan
+
+Send `POST /api/releases` to the Store. Replace the example IDs with the Agent ID and the active conversation UUID. Omit `thread` for a new task without a conversation.
+
+```json
+{
+  "agent": "<agent-id>",
+  "action": "view",
+  "thread": "<conversation-uuid>"
+}
+```
+
+| Result | Client behavior |
+| --- | --- |
+| `installed`, `current`, `target` | Show the selected version separately from the offered one. A first run creates the installation. |
+| `revision` | Use this installation revision for exactly one change. Read the plan again after each write. |
+| `history` | Find the exact version. Show notes, changes, required inputs, providers and pricing. Respect `blocked` and `managed`. |
+| `auto`, `beta`, `safe` | Keep opt-in preferences separate from eligibility for automatic updates. |
+| `busy`, `recovery` | Wait for a busy operation. Stop changes and execution if recovery is required. |
+| `previous`, `backup`, `shared`, `openclaw` | A backup timestamp applies to this workspace only. A shared daemon restart affects other chats. |
+
+For execution, check `recovery` first. An empty string in `threadVersion` blocks the conversation. A nonempty value selects the conversation version. Otherwise stop if `revoked` is true. Use `target` when `safe` and `auto` are true and `busy` is false. Use `current` otherwise. Stop if no version is available. Send the chosen `version`, `agent_id`, `input_payload` and applicable `thread_id` to Runner `POST /v1/execute`. Runner rechecks eligibility.
+
+The public Runner endpoint `GET /v1/versions/{agent_id}` only lists public stable releases. It cannot tell you which build an account may use.
+
+## 2. Choose one change
+
+For an installed ordinary Agent, show the changes and ask for confirmation before sending this example to Store `POST /api/releases`. Replace the version and revision with fresh values. Include the same `thread` when working in a conversation.
+
+```json
+{
+  "agent": "<agent-id>",
+  "action": "switch",
+  "version": "1.1.0",
+  "revision": 7,
+  "confirmed": true
+}
+```
+
+For preference changes use `action: "preferences"`, the Agent ID, the current revision and a boolean `auto` or `beta`. To list installations use `{"action":"library","agent":""}`. Refresh the plan after a reversion to display the updated automatic update preference.
+
+For managed changes use Runner `POST /v1/upgrade` for the offered target or `POST /v1/rollback` for the eligible previous version. Obtain explicit approval for each change. For serverless OpenClaw use the original conversation UUID. A restore also requires the matching verified backup. Read the [restore limits](/guides/rollback) first.
+
+```json
+{
+  "agent_id": "<agent-id>",
+  "version": "1.1.0",
+  "revision": 7,
+  "thread_id": "<conversation-uuid>",
+  "confirmed": true
+}
+```
+
+## 3. Verify completion
+
+Managed changes return a server-sent event stream. Read through the end. HTTP 200 alone only opens the stream. Require no error event and a final event matching the requested version.
+
+```text
+data: {"type":"final","success":true,"version":"1.1.0"}
+
+```
+
+Re-read the plan and verify `current` and the recovery state. After a disconnect, missing final event or HTTP 409, refresh before offering another attempt. If the change already took effect, avoid a second write. If the revision, eligibility, workspace or target changed, show the new details for review. Renew the session on 401 and check account access on 403. Never replay an uncertain restore.
+
+## Publisher controls
+
+Owners use the same Store route with `agent` and `action`. Use `studio` for version metrics, or `invite` and `remove` with `tester` set to the account UUID. Supply `version` for `testing`, `beta`, `rolling`, `paused`, `stable` and irreversible `revoked` actions. Starting or resuming `rolling` requires an integer `percent` from 1 to 99. Follow the [Studio release sequence](/platform/studio#releases-and-rollout) and re-read the resulting state.

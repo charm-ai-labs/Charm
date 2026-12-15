@@ -5,6 +5,8 @@ summary: Auto-generated interactive reference for the Charm Cloud Runner API.
 
 This reference is auto-generated from the Charm Cloud Runner OpenAPI specification. Use the sidebar to browse individual endpoints grouped by domain.
 
+For Agent updates, start with [the release integration guide](/references/release-integration). It covers the Store plan, approval, Runner streaming responses and recovery after an interrupted request.
+
 ## Endpoint Groups
 
 | Group | Description |
@@ -12,7 +14,7 @@ This reference is auto-generated from the Charm Cloud Runner OpenAPI specificati
 | **Execute** | Start an agent run with SSE streaming output. |
 | **Agents** | CRUD operations for agent registrations. |
 | **Versions** | Upgrade, rollback, and list agent versions. |
-| **Runs** | Inspect, complete, cancel, and track run progress. |
+| **Runs** | Inspect or cancel runs. Completion and progress writes are internal Worker callbacks. |
 | **Threads** | Query run history within a conversation thread. |
 | **Studio** | Dashboard analytics: stats, installs, errors, usage logs. |
 | **Billing** | Wallet, subscriptions, transactions, and Stripe webhooks. |
@@ -20,18 +22,16 @@ This reference is auto-generated from the Charm Cloud Runner OpenAPI specificati
 
 ## Authentication
 
-API routes use different auth models depending on the caller:
+Choose the authentication method for the caller.
 
 - **Supabase bearer token** — user-facing requests from Charm Store / Studio.
-- **Runner secret** — internal callbacks from the Cloud Runner.
+- **Internal Worker bearer** — server-side completion and progress callbacks only.
 - **Cron secret** — scheduled maintenance jobs.
 - **Stripe webhook secret** — payment event verification.
 
-## Base URL
+## Service addresses
 
-```
-{api_base_url}
-```
+Use the Runner origin configured for your deployment for the `/v1` paths below. The CLI base URL `{api_base_url}` belongs to the Store. Send `/api/releases` to the Store origin, without adding a second `/api` prefix. Keep the user session and both services in the same environment.
 
 ## OpenAPI Spec
 

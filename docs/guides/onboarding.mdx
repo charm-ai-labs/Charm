@@ -117,21 +117,14 @@ charm validate
 
 ## Deployment (`charm push`)
 
-Bundles your source code, computes the `.charmignore` exclusions, and securely deploys your agent globally onto the Charm Store. 
-
-When your deployment is completed, the CLI will trigger an auto-restart for existing installations and automatically copy your dedicated Store Distribution URL directly into your operating system's clipboard.
+See [charm push](/cli/push) for login, exclusions, immutable versions and registration results. Publishing changes availability. Each installation follows its [update preferences](/platform/updates).
 
 ```bash
-charm push
+charm push . --dry-run
+charm push . --draft --release-notes "Improves report formatting"
 ```
 
-| Option | Description |
-| :--- | :--- |
-| `[path]` | Path to the Charm project root (defaults to `.`). |
-| `--dry-run` | Executes the entire build process to display exactly which files will be packaged and the resulting bundle size in Megabytes, but halts before uploading. |
-
-> [!WARNING]
-> Charm enforces a strict **maximum bundle size of 50.0 MB**. If you are bundling heavy machine-learning checkpoint files or non-essential directories (like `node_modules` or `.venv`), use `.charmignore` to exclude them.
+The dry run prints metadata and size without uploading. Check the 50 MiB limit and review `.charmignore`. Confirm the preview CLI supports both release flags before uploading. Omitting `--draft` can make the release stable immediately.
 
 ---
 

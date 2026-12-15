@@ -187,6 +187,8 @@ runtime:
     # history and state (e.g. SQLite, local memory files, continuous daemon sessions).
     # Charm Store and Desktop mini-chat will hide external thread-switching and treat it as stateful.
     manages_own_history: false
+    # For compatible persistent releases only. Test both upgrade and reversion.
+    # data_schema: "memory-v1"
   
   # --------------------------------------------------------------
   # Base Image
@@ -225,6 +227,10 @@ policies:
   # Optional: Override serverless run timeout for this agent (seconds).
   # execution_timeout_seconds: 600
 ```
+
+### Release compatibility
+
+Keep the top-level Agent `id` stable across releases. Change `persona.version` for each new bundle. Declare `runtime.capabilities.data_schema` only when both releases can read and write the same persistent state. [Version control](/guides/version-control#persistent-workspaces) explains when the Store blocks a switch. OpenClaw follows a separate [workspace backup flow](/platform/agentic-merge).
 
 ### Field Reference Table
 

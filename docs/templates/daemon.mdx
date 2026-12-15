@@ -56,7 +56,7 @@ See [OAuth & Identity](/platform/oauth).
 
 **Fault Tolerance:** Daemon machines deployed on the cloud runner are equipped with automatic recovery capabilities. If the underlying Fly.io machine goes `offline` or is `stopped` due to infrastructure scaling or resource reassignment, the runner detects this state upon the next interaction and automatically issues a `restart` command to resurrect the container.
 
-**Important:** Because daemon machines may restart automatically, you must pair them with an external `runtime.memory.provider` (such as Supabase or Redis) to persist state. When state is safely externalized, auto-restarts remain entirely transparent to the end user.
+A restart can interrupt active work. Keep durable state in the persistent workspace or a supported external store. Verify the loaded version and existing data after restart. See [persistent workspace compatibility](/guides/version-control#persistent-workspaces) before updating.
 
 ## Production Requirements
 

@@ -11,6 +11,11 @@ The updater verifies a separate archive for each attempt, checks the candidate, 
 
 ## Scope
 
-Serverless updates cover workspace assets seeded from the bundle. Daemon updates affect the shared workspace. Hidden files, runtime configuration migrations and large inline changes can block an update. Credentials, external service state and files outside the workspace are outside the restore scope.
+- Serverless updates compare top-level `.md`, `.txt` and `.json` assets. Other code runs from the selected bundle. The backup belongs to the original conversation.
+- Daemon changes apply to the installation's shared workspace. Plan a restart across conversations and verify the version actually loaded after restart.
+- Hidden paths in the bundle are unsupported. Changes to `openclaw_runtime_config.json` or `input.json` require a separate migration. The Base64-encoded JSON change set must fit within 24,000 characters, including file contents and metadata.
+- File comparisons use SHA-256. Conflicts require manual resolution. The updater does not use a model to merge edits.
 
-See [Rollback](../guides/rollback) before restoring an earlier workspace.
+Keep an independent backup of critical data. Workspace writes across multiple storage objects can be interrupted partway through. The Store exposes only a matching recovery point for the previous version. It does not guarantee permanent archive retention or restore external service state. Stop retrying if recovery is required.
+
+See [Revert a version or restore a backup](/guides/rollback) before restoring an earlier workspace.

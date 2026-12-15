@@ -1,36 +1,28 @@
 ---
-title: Rollback
-summary: Revert your agent to a previous version using workspace snapshots.
+title: Revert a version or restore a backup
+summary: Choose a previous build or restore the matching OpenClaw workspace.
 ---
 
-Rollback restores users or agents to a safer previous state when an upgrade fails or produces unexpected behavior.
+On the release preview, open the Agent and expand **Versions & updates**. Wait for active work to finish. Save any important changes before proceeding.
 
-Open **Versions & updates** and review the target release. Reverting pauses automatic updates. Turn automatic updates back on explicitly when ready. A new chat uses the selected version. Existing conversations can still refer to their original release.
+## Choose the right operation
 
-For OpenClaw, review the backup timestamp and workspace before confirming. A restore can replace newer workspace edits. A daemon shares the workspace across conversations. An individual conversation can only use its own backup. Legacy backups without a verified digest cannot be restored through this flow. If recovery is required, stop and contact support.
+| Agent | Control | Effect |
+| --- | --- | --- |
+| Ordinary Agent | **Revert version** on an eligible release | Switches the build used for future work. Existing chats keep their own version. |
+| Hermes or another persistent runtime | **Revert version** when available | Requires the eligible previous version and a matching data schema. Keeps memory, skills and session data. A daemon can restart. |
+| OpenClaw | **Restore backup** | Restores the matching workspace and changes the version. Newer workspace edits can be replaced. |
 
-Hermes switches compatible versions only. This does not reset memory, skills or the session database.
+1. Review the version, changes and any permissions or price differences. For OpenClaw, check the backup timestamp. Open the original conversation for a serverless restore. A daemon uses one workspace across conversations.
+2. Choose **Confirm change**. Wait for the result before closing the page. A missing recovery point, conflicting edits or incompatible runtime can prevent the change.
+3. Verify the selected version and **Auto-updates paused**. Try a harmless task in a new chat. To resume automatic updates, turn on **Automatically update compatible releases**.
 
-## When to Use Rollback
+## If a backup is unavailable
 
-Use rollback when:
+A matching version label alone is insufficient. The backup must belong to your installation and workspace and have a verifiable digest. An older unverified archive or another chat's backup cannot be substituted. There is no arbitrary snapshot picker. If verification fails, follow [update recovery guidance](/platform/updates#if-an-update-fails).
 
-- a new agent version breaks execution,
-- an upgrade changes behavior unexpectedly,
-- a daemon agent is unstable after deployment,
-- users need to return to a previous working version.
+## What stays changed
 
-## Relationship to Version Control
+Restoring files does not undo sent emails, purchases, remote writes or third-party permissions. Review external activity separately before repeating a task. A publisher pausing distribution also leaves existing installations in place.
 
-Rollback is not a replacement for Git. Keep source history clean and tag important releases. Rollback is an operational safety mechanism for deployed agents.
-
-## Recommended Practice
-
-- Publish small version changes.
-- Document breaking changes.
-- Keep previous working versions available.
-- Smoke test after every publish.
-
-## Limitations
-
-Rollback cannot undo every external side effect, such as emails sent, third-party API writes, or irreversible database changes. Agents should be designed with idempotency and safe retries where possible.
+Developers can review [workspace update limits](/platform/agentic-merge) and [release compatibility](/guides/version-control).

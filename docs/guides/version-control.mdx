@@ -3,11 +3,11 @@ title: Version Control & Upgrades
 summary: Manage agent versions, semantic versioning, and staged updates.
 ---
 
-Charm versions are driven by the agent manifest and the published bundle.
+This guide covers the Agent release preview. To update an installed Agent, see [Update an Agent](/platform/updates). To build a client, use [the integration guide](/references/release-integration).
 
 ## Agent Version
 
-Update `persona.version` in `charm.yaml` when publishing a new agent version:
+Keep the Agent `id` and the manifest specification version unchanged. Increment `persona.version` in `charm.yaml` for each new bundle. Once registered, even a draft cannot be overwritten.
 
 ```yaml
 persona:
@@ -22,15 +22,25 @@ Use semantic versioning where possible:
 
 ## Distribution
 
-Use `charm push --draft --release-notes "Describe the user-visible changes"` to register a candidate. A pending version needs platform review. Approval leaves it in draft. In Studio, choose private testing, an opt-in beta, a percentage rollout or stable. Invite testers by account ID. Existing testers must opt into beta. Keep an existing stable release available during a rollout.
+Check [CLI support](/cli/push) first. Use `charm push --draft --release-notes "Describe the user-visible changes"` to register a candidate. A pending version needs platform review. Approval leaves it in draft. In Studio, choose private testing, an opt-in beta, a percentage rollout or stable. Invite testers by account ID. Existing testers must opt into beta. Keep an existing stable release available during a rollout. See [Studio controls and metrics](/platform/studio#releases-and-rollout).
 
 Each account stays in the same group as exposure increases. Pause stops new offers. Withdrawal blocks new executions, including Resume. Neither operation reverses an installed update or interrupts an active task. Promote a known working release separately when needed.
 
-Compatible, verified same-major updates can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
+Automatic updates require an idle installation with automatic updates enabled, a verified ordinary target registered later and a higher three-part numeric version in the same major series. They can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
 
 ## Persistent workspaces
 
-OpenClaw uses a [workspace update](../platform/agentic-merge). For Hermes and other persistent runtimes, declare the same nonempty `runtime.capabilities.data_schema` identifier only after verifying that both versions can read and write the same data. Missing or different identifiers block managed switching. A daemon restart affects all conversations.
+OpenClaw uses a [workspace update](/platform/agentic-merge). For Hermes and other persistent runtimes, declare the same nonempty `runtime.capabilities.data_schema` identifier only after verifying that both versions can read and write the same data. Missing or different identifiers block managed switching. A daemon restart affects all conversations.
+
+Add the identifier under the existing runtime settings of both compatible builds.
+
+```yaml
+runtime:
+  capabilities:
+    data_schema: "memory-v1"
+```
+
+Test on a disposable copy of realistic state. Write with the old version, update, write again and revert. Check the session database, skills and memory in both directions. A matching label is the author's compatibility declaration. It does not run a migration. An adapter or lifecycle change on a persistent installation requires a separate migration plan. Keep the existing version available until you have a verified recovery path.
 
 ## Upgrade Safety
 
@@ -40,7 +50,8 @@ Before publishing:
 - test locally,
 - test Docker mode for runtime changes,
 - document breaking changes,
-- keep previous version available for rollback.
+- keep a known good version available for [reversion or restore](/guides/rollback),
+- record the source commit, image digest and adapter version. The bundle digest covers the uploaded archive only. Older releases may lack a digest.
 
 ## Daemon Agents
 
