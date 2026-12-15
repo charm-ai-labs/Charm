@@ -1,4 +1,5 @@
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -47,6 +48,15 @@ def test_generated_runtime_syntax():
     bash = BashScriptBuilder.generate({}, {}, {})
     subprocess.run(["bash", "-n"], input=bash, text=True, check=True)
     daemon = base64.b64decode(FlyIoBackend._generate_bootstrap_script(None)).decode()
+    assert len(base64.b64encode(daemon.encode())) < 32768
+    managed = BashScriptBuilder.generate(
+        {"CHARM_UPGRADE_PLAN": base64.b64encode(os.urandom(18000)).decode()},
+        {},
+        {},
+        adapter_type="openclaw",
+    )
+    assert len(base64.b64encode(gzip.compress(bash.encode()))) < 32768
+    assert len(base64.b64encode(gzip.compress(managed.encode()))) < 32768
     compile(daemon.split("'PYEOF'\n")[1].split("\nPYEOF")[0], "daemon.py", "exec")
 
 

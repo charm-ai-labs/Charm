@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import functools
+import gzip
 import hashlib
 import logging
 import os
@@ -128,7 +129,7 @@ class CloudRunBackend(ExecutionBackend):
         # workspace paths and update plans are supplied by execution overrides.
         provider = config.env_vars.get("CHARM_MEMORY_PROVIDER", "local")
         spec_hash = hashlib.sha256(
-            f"scoped-v2|{worker_image}|{timeout_seconds}|{provider}|{self.storage_bucket}".encode()
+            f"scoped-v3|{worker_image}|{timeout_seconds}|{provider}|{self.storage_bucket}".encode()
         ).hexdigest()
         job_id = self._make_job_id(config.agent_id, spec_hash)
         job_fqn = f"{self.parent}/jobs/{job_id}"
@@ -156,10 +157,10 @@ class CloudRunBackend(ExecutionBackend):
         container: Dict[str, Any] = {
             "image": worker_image,
             "command": ["/bin/bash", "-c"],
-            "args": ["echo $CHARM_BOOTSTRAP_SCRIPT | base64 -d | bash"],
+            "args": ["echo $CHARM_BOOTSTRAP_SCRIPT | base64 -d | gzip -dc | bash"],
             "env": [
                 {"name": "PYTHONUNBUFFERED", "value": "1"},
-                {"name": "CHARM_BOOTSTRAP_SCRIPT", "value": "ZWNobyAncmVhZHkn"},
+                {"name": "CHARM_BOOTSTRAP_SCRIPT", "value": base64.b64encode(gzip.compress(b"exit 1",mtime=0)).decode()},
             ],
             "resources": {
                 "limits": {
@@ -240,7 +241,11 @@ class CloudRunBackend(ExecutionBackend):
             yield sse_pack("status", "Provisioning Cloud Sandbox...")
             job_name = await self._get_or_create_job(config)
 
-            b64_script = base64.b64encode(config.script_content.encode("utf-8")).decode("utf-8")
+            b64_script = base64.b64encode(gzip.compress(config.script_content.encode("utf-8"),mtime=0)).decode("utf-8")
+            if len(b64_script)>32768:
+                yield sse_pack("status","Workspace unchanged")
+                yield sse_pack("error","Execution payload exceeds the supported size")
+                return
             env_overrides = [
                 run_v2.EnvVar(name="PYTHONUNBUFFERED", value="1"),
                 run_v2.EnvVar(name="CHARM_BOOTSTRAP_SCRIPT", value=b64_script),
@@ -262,7 +267,12 @@ class CloudRunBackend(ExecutionBackend):
                     ],
                 ),
             )
-            operation = await self.jobs_client.run_job(request=run_request)
+            try:
+                operation = await self.jobs_client.run_job(request=run_request)
+            except google_exceptions.InvalidArgument:
+                yield sse_pack("status","Workspace unchanged")
+                yield sse_pack("error","Cloud job configuration was rejected")
+                return
 
             execution_name = operation.metadata.name
             self._executions[config.run_id] = execution_name

@@ -1,4 +1,5 @@
 import base64
+import gzip
 import json
 import os
 import shlex
@@ -26,6 +27,8 @@ class BashScriptBuilder:
         # Environment Variables
         env_file_lines = []
         for k, v in env_vars.items():
+            if k.startswith(("CHARM_UPGRADE_", "CHARM_ROLLBACK_", "CHARM_BACKUP_")):
+                continue
             # Escape newlines and quotes to prevent bash errors
             safe_val = str(v).replace("\n", "\\n").replace('"', '\\"')
             env_file_lines.append(f'{k}="{safe_val}"')
@@ -247,9 +250,9 @@ PYEOF
         # The block runs before source setup so no bundle download is required.
         from pathlib import Path
 
-        helper = base64.b64encode(Path(__file__).with_name("workspace_backup.py").read_bytes()).decode()
-        recovery = f"""python3 -c 'import base64,os;exec(base64.b64decode("{helper}"));ws=os.environ["CHARM_WORKSPACE_DIR"];restore_backup(ws,os.environ["CHARM_ROLLBACK_SNAPSHOT_PATH"],os.environ["CHARM_BACKUP_DIGEST"])'"""
-        backup = f"""python3 -c 'import base64,os;exec(base64.b64decode("{helper}"))
+        helper = base64.b64encode(gzip.compress(Path(__file__).with_name("workspace_backup.py").read_bytes(),mtime=0)).decode()
+        recovery = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")));ws=os.environ["CHARM_WORKSPACE_DIR"];restore_backup(ws,os.environ["CHARM_ROLLBACK_SNAPSHOT_PATH"],os.environ["CHARM_BACKUP_DIGEST"])'"""
+        backup = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")))
 try:
     print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],os.environ["CHARM_UPGRADE_PLAN"]))
 except ValueError:

@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import gzip
 import logging
 import os
 import textwrap
@@ -446,6 +447,10 @@ class FlyIoBackend(ExecutionBackend):
         from pathlib import Path
         helper = Path(__file__).parent.parent / "workspace_backup.py"
         daemon_server_py = helper.read_text() + "\n" + daemon_server_py
+        library, startup = daemon_server_py.split('print("[Charm Daemon] Listening', 1)
+        packed = base64.b64encode(gzip.compress(library.encode(), mtime=0)).decode()
+        daemon_server_py = f'import base64,gzip;exec(gzip.decompress(base64.b64decode("{packed}")))'
+        daemon_server_py += '\nprint("[Charm Daemon] Listening' + startup
         bash_script = (
             "#!/bin/bash\nset -e\nmkdir -p /workspace\n"
             "cat > /tmp/cd.py << 'PYEOF'\n"
