@@ -87,7 +87,27 @@ def restore_backup(workspace, archive, expected, home=None):
                 raise ValueError("Missing OpenClaw state")
             pairs.append((Path(home), stage / "openclaw"))
         # Keep a recovery copy on the same filesystem as each live directory.
-        moved, installed = [], []
+        moved, removed, installed = [], [], []
+
+        def preserve(src, dest):
+            if src.is_symlink():
+                raise OSError("Cannot relocate a symlink")
+            if src.is_dir():
+                # Object storage mounts cannot atomically rename a directory.
+                dest.mkdir()
+                shutil.copystat(src, dest)
+                for child in list(src.iterdir()):
+                    preserve(child, dest / child.name)
+                try:
+                    src.rmdir()
+                except FileNotFoundError:
+                    # An implicit directory disappears with its final object.
+                    pass
+                removed.append((src, dest))
+            else:
+                src.rename(dest)
+                moved.append((dest, src))
+
         try:
             for live, source in pairs:
                 live.mkdir(parents=True, exist_ok=True)
@@ -99,8 +119,7 @@ def restore_backup(workspace, archive, expected, home=None):
                 for old in list(live.iterdir()):
                     if old.name == ".snapshots":
                         continue
-                    old.rename(before / old.name)
-                    moved.append((before / old.name, old))
+                    preserve(old, before / old.name)
                 for new in source.iterdir():
                     path = live / new.name
                     installed.append(path)
@@ -108,14 +127,22 @@ def restore_backup(workspace, archive, expected, home=None):
                         shutil.copytree(new, path)
                     else:
                         shutil.copy2(new, path)
+                for entry in source.rglob("*"):
+                    actual = live / entry.relative_to(source)
+                    if entry.is_file() and archive_digest(actual) != archive_digest(entry):
+                        raise OSError("Installed file verification failed")
         except BaseException:
             for path in reversed(installed):
                 if path.is_dir():
                     shutil.rmtree(path)
                 else:
                     path.unlink(missing_ok=True)
+            for original, _ in reversed(removed):
+                original.mkdir(exist_ok=True)
             for old, original in reversed(moved):
                 old.rename(original)
+            for original, saved in removed:
+                shutil.copystat(saved, original)
             raise
 
 

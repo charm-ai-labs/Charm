@@ -148,6 +148,36 @@ def test_interrupted_restore_preserves_current_files(tmp_path, monkeypatch):
     assert (ws / "note").read_text() == "new"
 
 
+@pytest.mark.parametrize("interrupt", [True, False])
+def test_object_storage_disallows_directory_rename(tmp_path, monkeypatch, interrupt):
+    from pathlib import Path
+
+    ws = tmp_path / "ws"
+    nested = ws / "notes" / "personal"
+    nested.mkdir(parents=True)
+    (nested / "item").write_text("saved")
+    digest = save_backup(ws, "backup")
+    (nested / "item").write_text("new")
+    original = Path.rename
+
+    def file_only(path, dest):
+        assert not path.is_dir()
+        return original(path, dest)
+
+    monkeypatch.setattr(Path, "rename", file_only)
+    if interrupt:
+        def fail(*args):
+            raise OSError("interrupted")
+
+        monkeypatch.setattr(shutil, "copytree", fail)
+        with pytest.raises(OSError):
+            restore_backup(ws, ws / ".snapshots/backup.tar.gz", digest)
+        assert (nested / "item").read_text() == "new"
+    else:
+        restore_backup(ws, ws / ".snapshots/backup.tar.gz", digest)
+        assert (nested / "item").read_text() == "saved"
+
+
 def test_daemon_update_and_restore_job(tmp_path, monkeypatch):
     import io
     from unittest.mock import Mock
