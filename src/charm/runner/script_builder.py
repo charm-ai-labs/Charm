@@ -4,6 +4,7 @@ import os
 import shlex
 from typing import Any, Dict, List, Optional
 
+from ..contracts.uac import DEFAULT_OPENCLAW_MODEL
 from .protocol import EVENT_PREFIX
 from .skill_installer import SkillInstaller
 
@@ -164,10 +165,10 @@ proxy_key  = os.environ.get("CHARM_LLM_PROXY_KEY", "")
 if not proxy_base or not proxy_key:
     sys.exit(0)
 try:
-    raw = cfg.get("agents", {}).get("defaults", {}).get("model", {}).get("primary", "openai/gpt-4o")
+    raw = cfg.get("agents", {}).get("defaults", {}).get("model", {}).get("primary", "openai/__DEFAULT_OPENCLAW_MODEL__")
     model_id = raw.split("/", 1)[-1] if "/" in raw else raw
 except Exception:
-    model_id = "gpt-4o"
+    model_id = "__DEFAULT_OPENCLAW_MODEL__"
 cfg.setdefault("agents", {}).setdefault("defaults", {})["model"] = {"primary": "openai/" + model_id}
 cfg.setdefault("models", {}).setdefault("providers", {})["openai"] = {
     "baseUrl": proxy_base, "apiKey": proxy_key,
@@ -182,7 +183,7 @@ auth_dir.mkdir(parents=True, exist_ok=True)
     "profiles": {"openai:api": {"type": "api_key", "provider": "openai", "key": proxy_key}},
 }, indent=2))
 print("OpenClaw LLM proxy configured:", proxy_base)
-"""
+""".replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
             b64_oc_proxy_patch = base64.b64encode(_oc_proxy_patch_py.encode()).decode()
 
             execution_cmd = f"""

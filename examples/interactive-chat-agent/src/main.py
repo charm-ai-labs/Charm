@@ -62,7 +62,7 @@ def invoke(inputs: dict) -> dict:
             messages.append(AIMessage(content=content))
     messages.append(HumanMessage(content=message))
     # ChatOpenAI reads the managed proxy settings injected by the worker.
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
+    llm = ChatOpenAI(model="gpt-5.4-mini")
     response = llm.invoke(messages)
     # Do not write account context, conversation content or credentials to logs.
     print(f"[ChatAgent] turns={len(history)} reply_complete=true")

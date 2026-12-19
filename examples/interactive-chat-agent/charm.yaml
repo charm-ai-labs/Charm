@@ -1,7 +1,7 @@
 version: "0.4.3"
 persona:
   name: Interactive Chat Agent
-  version: "0.2.53"
+  version: "0.2.54"
   description: Multi-turn chat with optional account context through a scoped Google tool.
   authors: [John]
   license: MIT
