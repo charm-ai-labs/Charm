@@ -5,6 +5,7 @@ import os
 import tarfile
 import uuid
 from pathlib import Path
+from typing import Optional
 
 import httpx
 import typer
@@ -154,7 +155,7 @@ def push_command(
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview payload without sending"),
     api_base_override: str = typer.Option(None, "--api-base", help="Override API base URL"),
     draft: bool = typer.Option(False, "--draft", help="Register without promoting to stable"),
-    release_notes: str = typer.Option("", "--release-notes", help="User-facing changes"),
+    release_notes: Optional[str] = typer.Option(None, "--release-notes", help="Override charm.yaml release_notes"),
     debug: bool = typer.Option(False, "--debug", help="Enable debug mode"),
 ):
     if debug:
@@ -178,6 +179,8 @@ def push_command(
         agent_id = ensure_agent_id(yaml_file, uac_raw)
         uac_raw["id"] = agent_id
 
+        if isinstance(release_notes, str):
+            uac_raw["release_notes"] = release_notes
         config = CharmConfig(**uac_raw)
         uac_payload = config.model_dump(mode="json", exclude_none=True)
 
@@ -211,7 +214,8 @@ def push_command(
 
     if dry_run:
         console.print(f"\n[bold blue]Dry Run:[/bold blue] Bundle Size: {bundle_size_mb:.2f} MB")
-        console.print(Syntax(json.dumps(metadata_payload, indent=2), "json", theme="monokai"))
+        preview = {**metadata_payload, "release_notes": config.release_notes}
+        console.print(Syntax(json.dumps(preview, indent=2), "json", theme="monokai"))
         raise typer.Exit(code=0)
 
     if bundle_size_mb > MAX_BUNDLE_SIZE_MB:
@@ -262,7 +266,7 @@ def push_command(
 
         console.print(" Registering version...")
         final_payload = {"metadata": metadata_payload, "storage_path": storage_path,
-                         "draft": draft is True, "release_notes": release_notes if isinstance(release_notes, str) else ""}
+                         "draft": draft is True, "release_notes": config.release_notes}
 
         reg_resp = httpx.post(
             f"{api_base}/v1/agents", json=final_payload, headers=headers, timeout=30.0

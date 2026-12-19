@@ -11,7 +11,15 @@ Register an immutable Agent version. A plain push can publish immediately. To te
 charm push [path] [--dry-run] [--draft] [--release-notes "What changed"]
 ```
 
-The path defaults to the current directory. Use `--draft` to withhold promotion and `--release-notes` to provide What's New text. The Store trims whitespace and keeps up to 4,000 characters. Explain permission, price, input and data changes in plain language.
+The path defaults to the current directory. Use `--draft` to withhold promotion and `--release-notes` to provide What's New text. The release preview CLI reads optional top-level `release_notes` from `charm.yaml`. The flag overrides that field for this upload only, including an explicit empty string. Check the resolved text with `charm push --dry-run` before publishing.
+
+```yaml
+release_notes: |-
+  Saved searches now sync across devices.
+  Fixed a crash when exporting an empty report.
+```
+
+Use up to 4,000 plain-text characters. Update or remove the field each time you increment `persona.version`. Never include secrets or private data. The notes are public once published. Explain permission, price, input and data changes in plain language.
 
 ## Before Pushing
 

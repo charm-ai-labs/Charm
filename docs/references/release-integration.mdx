@@ -79,6 +79,8 @@ Re-read the plan and verify `current` and the recovery state. After a disconnect
 
 Owners use the same Store route with `agent` and `action`. Use `studio` for version metrics, or `invite` and `remove` with `tester` set to the account UUID. Supply `version` for `testing`, `beta`, `rolling`, `paused`, `stable` and irreversible `revoked` actions. Starting or resuming `rolling` requires an integer `percent` from 1 to 99. Follow the [Studio release sequence](/platform/studio#releases-and-rollout) and re-read the resulting state.
 
+Uploads accept optional plain-text `release_notes` alongside `metadata` in JSON or multipart requests. To edit a draft, send `action` set to `notes` with `agent`, `version`, the exact previous `expectedNotes` from the Studio row and the new `notes` string (up to 4,000 characters). Empty text clears the notes. Only the owner can save. A conflict returns HTTP 409. Keep the local text and refresh before retrying.
+
 For a state change, send the latest Studio row’s `state` as `expectedState` and its `percent` as `expectedPercent`, including zero. Keep these separate from the requested `percent`. A stale state or percentage returns HTTP 409. Refresh the row and ask for confirmation again. Expansion must increase exposure. Resuming a paused rollout can keep its previous percentage.
 
 Use the Studio row’s `newer`, `verifiedBundle`, compatibility and state to decide which controls to show. An unlisted Agent can be relisted when its stable row reports `canRelist: true`. Recheck requirements at submission time. An unlisted Agent cannot run a private trial until listed.

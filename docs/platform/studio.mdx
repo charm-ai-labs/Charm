@@ -9,6 +9,12 @@ summary: Monitor performance, track usage, and manage earnings for your deployed
 
 On the release preview, select your Agent in Studio and open the **Releases** tab next to **Earnings**. Check the stable version and current rollout percentage at the top. Choose a build in **Versions** to review its release notes, compatibility, changes since stable and available actions. Use **Refresh** to check for changes from another session. [Upload a draft](/cli/push) to keep an existing stable release available while you test. A pending review blocks promotion. Keep a public stable version available before testing with other accounts.
 
+### What's new
+
+Choose a **Draft** and select **Add release notes** or **Edit release notes**. Enter up to 4,000 characters of public plain text and choose **Save**. An empty draft is allowed. Mention user-visible changes, new permissions, costs and migration steps. The Store checks those changes separately. Notes cannot grant access or replace user confirmation.
+
+The initial text comes from [the upload](/cli/push). Studio edits only the Store description for this version. They do not rewrite the bundle or the local YAML file. Saving requires the latest draft. If another editor changed it, copy your text, close the editor, refresh and compare before retrying. Notes are locked once the draft leaves Draft, including when testing begins. Publish a new version to correct a released build.
+
 **Unlisted** means users cannot run the Agent yet. You can prepare a release and configure testing before listing it. For an end-to-end trial, use a listed Agent with a working stable version. **Delist** hides the Agent. To list it again, choose **Relist agent** on a verified stable version, or publish a new eligible stable release.
 
 1. Choose **Start testing** for a private trial. Expand **Tester access**, enter the **Tester account ID** and choose **Add tester**. Existing installations must enable **Beta releases** in [Versions & updates](/platform/updates#keep-a-version). **Remove access** blocks further use of private test versions by that tester, including in pinned chats.
