@@ -3,14 +3,14 @@ title: Revert a version or restore a backup
 summary: Choose a previous build or restore the matching OpenClaw workspace.
 ---
 
-On the release preview, open the Agent and expand **Versions & updates**, then open **Version history**. Wait for active work to finish. Save any important changes before proceeding.
+On the release preview, open the Agent and choose **Version History** next to the version number in **Versions & updates**. The history opens in a dialog. Close it with the close button or Escape. Wait for active work to finish. Save any important changes before proceeding.
 
 ## Choose the right operation
 
 | Agent | Control | Effect |
 | --- | --- | --- |
-| Ordinary Agent | **Revert** on an eligible release | Switches the build used for future work. Existing chats keep their own version. |
-| Hermes or another persistent runtime | **Revert** when available | Requires the eligible previous version and a matching data schema. Keeps memory, skills and session data. A daemon can restart. |
+| Ordinary Agent | **Rollback** on an eligible release | Switches the build used for future work. Existing chats keep their own version. |
+| Hermes or another persistent runtime | **Rollback** when available | Requires the eligible previous version and a matching data schema. Keeps memory, skills and session data. A daemon can restart. |
 | OpenClaw | **Restore backup** | Restores the matching workspace and changes the version. Newer workspace edits can be replaced. |
 
 1. Review the version, changes and any permissions or price differences. For OpenClaw, check the backup timestamp. Open the original conversation for a serverless restore. A daemon uses one workspace across conversations.
