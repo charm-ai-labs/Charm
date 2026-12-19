@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarify the Store preview’s version confirmation buttons and when automatic updates take effect.
+
 - Accept optional top-level `release_notes` in `charm.yaml`. The CLI flag overrides it for a single upload. Existing manifests need no changes.
 
 - Recover interrupted scoped writes with a conditional journal. Verify the exact daemon build and persistent state before completing managed transitions. Pair with the release recovery migration and matching Runner. No automatic cross-schema migration is provided.
