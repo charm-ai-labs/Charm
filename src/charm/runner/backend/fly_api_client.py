@@ -11,7 +11,7 @@ def machine_env(env: dict[str, str]) -> dict[str, str]:
     """OAuth credentials are job-scoped and must never persist in a Fly config."""
     return {k: v for k, v in env.items() if k in {
         "CHARM_DAEMON_MODE", "CHARM_USER_ID", "CHARM_AGENT_ID",
-        "CHARM_INTERNAL_SECRET", "RUNNER_DAEMON_SECRET", "CHARM_BOOTSTRAP_SCRIPT",
+        "CHARM_INTERNAL_SECRET", "RUNNER_DAEMON_SECRET", "CHARM_BOOTSTRAP_SCRIPT", "CHARM_RELEASE_BOOT",
     }}
 
 
@@ -139,6 +139,7 @@ class FlyApiClient:
         machine_id: str,
         env_vars: dict[str, str],
         bootstrap_script: str,
+        image: Optional[str] = None,
     ) -> bool:
         """Push an updated bootstrap script to an existing machine config."""
         machine = await self.get_machine(session, machine_id)
@@ -150,7 +151,7 @@ class FlyApiClient:
             logger.error("[Fly.io] Machine %s has no config object; cannot update bootstrap", machine_id)
             return False
 
-        image = resolve_machine_image(machine)
+        image = image or resolve_machine_image(machine)
         if not image:
             logger.error("[Fly.io] Machine %s is missing config.image; cannot update bootstrap", machine_id)
             return False

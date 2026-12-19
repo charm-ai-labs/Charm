@@ -55,7 +55,9 @@ Before publishing:
 
 ## Daemon Agents
 
-Daemon agents may need restart or upgrade handling because they run persistently. Test daemon upgrades in preview before production.
+Daemon agents may need restart or upgrade handling because they run persistently. Test daemon upgrades in preview before production. Use an immutable image digest for custom runtimes. The first dispatch pins the runtime image, adapter type, data schema and release protocol for image-backed runs. Interactive execution uses the deployed Worker. A daemon transition checks the restarted machine, boot identifier, declared version and registered bundle digest. OpenClaw also checks installed assets. Other adapters load the verified bundle on each job. A matching probe is not proof that a model call will succeed.
+
+Hermes uses the persistent `.hermes` directory. The release probe compares state across restart and checks existing SQLite session files. Verify application behavior separately. Legacy managed releases without a verified digest must be reconciled before updating.
 
 ## Best Practices
 

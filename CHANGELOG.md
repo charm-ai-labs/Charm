@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recover interrupted scoped writes with a conditional journal. Verify the exact daemon build and persistent state before completing managed transitions. Pair with the release recovery migration and matching Runner. No automatic cross-schema migration is provided.
+
 - Add `charm push --draft` and `--release-notes`. Report pending registration separately from publication.
 - Add the optional `runtime.capabilities.data_schema` compatibility declaration.
 - Verify scoped workspace backups and stage conflict-free OpenClaw changes before activation. Older unverified snapshots require manual recovery. Deploy alongside the matching Store database and Runner changes.

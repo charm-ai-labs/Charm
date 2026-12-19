@@ -140,16 +140,14 @@ class CloudRunBackend(ExecutionBackend):
         job_id = self._make_job_id(config.agent_id, spec_hash)
         job_fqn = f"{self.parent}/jobs/{job_id}"
 
-        if job_fqn in self._job_cache:
-            logger.info(f"[CloudRun] Reusing cached job: {job_id}")
-            return self._job_cache[job_fqn]
+        # Verify the service identity, launcher and image on every reuse.
 
         try:
             request = run_v2.GetJobRequest(name=job_fqn)
             existing = await self.jobs_client.get_job(request=request)
             logger.info(f"[CloudRun] Found existing job: {job_id}")
             template = existing.template.template
-            if template.service_account != account or template.volumes or list(template.containers[0].args) != [launcher]:
+            if template.service_account != account or template.volumes or template.containers[0].image != worker_image or list(template.containers[0].args) != [launcher]:
                 raise ValueError("Unexpected job configuration") from None
             self._job_cache[job_fqn] = existing.name
             return existing.name
@@ -200,7 +198,7 @@ class CloudRunBackend(ExecutionBackend):
             logger.info(f"[CloudRun] Job {job_id} already exists (race), fetching existing...")
             existing = await self.jobs_client.get_job(run_v2.GetJobRequest(name=job_fqn))
             template = existing.template.template
-            if template.service_account != account or template.volumes or list(template.containers[0].args) != [launcher]:
+            if template.service_account != account or template.volumes or template.containers[0].image != worker_image or list(template.containers[0].args) != [launcher]:
                 raise ValueError("Unexpected job configuration") from None
             self._job_cache[job_fqn] = existing.name
             return existing.name

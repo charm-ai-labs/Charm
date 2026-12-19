@@ -22,7 +22,7 @@ On the release preview, open your Agent in Studio and expand **Releases & rollou
 - **Rollback rate** divides upgrades followed directly by a return to an older build by completed upgrades to that build. Build order uses registration time. Turning off automatic updates alone does not count as a return.
 - Both rates start when outcome tracking is enabled. First installs, unstarted requests, ongoing operations and earlier activity without direction data are excluded. A dash means there is no sample. Historical event totals and successful runs have different denominators.
 
-Review first-run results, recovery alerts, authorization failures, restart failures and cost per success as well. Expansion is manual. An uncertain managed operation can pause a rollout. There is no automatic sample-size threshold for promotion.
+Review first-run results, recovery alerts, authorization failures, restart failures and cost per success as well. Expansion is manual. An uncertain managed operation can pause a rollout. Automatic health monitoring uses the last terminal run per account since the current rollout step started. At 20 accounts it pauses distribution if failures reach 20% or exceed the stable baseline by at least 10 percentage points. The baseline needs at least 20 accounts and includes stable runs from seven days before the step onward. Resume starts a fresh measurement period. Promotion is still a manual decision.
 
 ## Core Features
 

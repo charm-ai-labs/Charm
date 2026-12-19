@@ -254,7 +254,9 @@ PYEOF
         recovery = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")));ws=os.environ["CHARM_WORKSPACE_DIR"];restore_backup(ws,os.environ["CHARM_ROLLBACK_SNAPSHOT_PATH"],os.environ["CHARM_BACKUP_DIGEST"])'"""
         backup = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")))
 try:
-    print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],os.environ["CHARM_UPGRADE_PLAN"]))
+    ref=os.environ.get("CHARM_UPGRADE_PLAN_FILE")
+    plan=Path(ref).read_bytes() if ref else os.environ["CHARM_UPGRADE_PLAN"]
+    print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],plan))
 except ValueError:
     print("unchanged")'"""
         rollback_block = """

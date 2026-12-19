@@ -15,11 +15,96 @@ def archive_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def persistent_state(workspace, adapter):
+    """Compare durable state before and after restart without returning user data."""
+    root = workspace / ".hermes" if adapter == "hermes" else workspace
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError("Missing persistent state")
+    state = hashlib.sha256()
+    def paths(directory):
+        for path in sorted(directory.iterdir()):
+            if directory == root and path.name == ".snapshots":
+                continue
+            if path.is_dir() and not path.is_symlink():
+                yield from paths(path)
+            else:
+                yield path
+
+    for path in paths(root):
+        relative = path.relative_to(root)
+        if path.is_symlink():
+            raise ValueError("Unexpected state link")
+        if path.is_file():
+            if adapter == "hermes" and path.name in ("sessions.db", "state.db"):
+                import sqlite3
+                from contextlib import closing
+
+                with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as database:
+                    if database.execute("pragma quick_check").fetchone() != ("ok",):
+                        raise ValueError("Invalid session database")
+            if path.name.endswith("-shm"):
+                continue
+            state.update(json.dumps([str(relative), archive_digest(path)]).encode())
+    return state.hexdigest()
+
+
+def verify_loaded_bundle(workspace, payload, adapter, load):
+    import io
+
+    if len(payload) > 100 * 1024 * 1024:
+        raise ValueError("Bundle exceeds limit")
+    manifest = None
+    total = 0
+    seen: set[Path] = set()
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as archive:
+        for item in archive:
+            if item.isdir():
+                continue
+            name = Path(item.name)
+            total += item.size
+            if (not item.isfile() or name.is_absolute() or ".." in name.parts or name in seen
+                    or total > 100 * 1024 * 1024 or len(seen) >= 5000):
+                raise ValueError("Invalid runtime bundle")
+            seen.add(name)
+            stream = archive.extractfile(item)
+            if not stream:
+                raise ValueError("Missing runtime file")
+            if str(name) in ("charm.yaml", "charm.yml"):
+                if manifest is not None or item.size > 1024 * 1024:
+                    raise ValueError("Invalid release metadata")
+                raw = stream.read()
+                manifest = load(raw)
+                if adapter == "openclaw":
+                    installed = workspace / name
+                    if installed.is_symlink() or archive_digest(installed) != hashlib.sha256(raw).hexdigest():
+                        raise ValueError("Installed manifest differs from release")
+            elif adapter == "openclaw":
+                dest = workspace / name
+                expected = hashlib.sha256()
+                while chunk := stream.read(1024 * 1024):
+                    expected.update(chunk)
+                if not dest.resolve().is_relative_to(workspace.resolve()) or archive_digest(dest) != expected.hexdigest():
+                    raise ValueError("Installed asset differs from release")
+    if not isinstance(manifest, dict):
+        raise ValueError("Missing release manifest")
+    version = (manifest.get("persona") or {}).get("version", "0.1.0")
+    return {"version": str(version), "digest": hashlib.sha256(payload).hexdigest()}
+
+
 def unpack_backup(path, destination, expected):
     if not expected or archive_digest(path) != expected:
         raise ValueError("Backup verification failed")
     with tarfile.open(path, "r:gz") as archive:
-        entries = archive.getmembers()
+        entries: list[tarfile.TarInfo] = []
+        seen: set[Path] = set()
+        total = 0
+        for entry in archive:
+            name = Path(entry.name)
+            total += entry.size
+            if name in seen or len(entries) >= 100000 or total > 4 * 1024**3:
+                raise ValueError("Backup exceeds restore limits or has duplicate files")
+            seen.add(name)
+            entries.append(entry)
         if not entries:
             raise ValueError("Empty backup")
         for item in entries:
@@ -32,6 +117,8 @@ def unpack_backup(path, destination, expected):
                 or not (item.isdir() or item.isfile())
             ):
                 raise ValueError("Unexpected backup entry")
+        if total > shutil.disk_usage(destination.parent).free:
+            raise OSError("Insufficient restore capacity")
         archive.extractall(destination, members=entries, filter="data")
     if not (destination / "workspace").is_dir():
         raise ValueError("Incomplete backup")

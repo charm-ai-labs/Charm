@@ -7,6 +7,8 @@ Most authors only need [charm push](/cli/push) and [Studio](/platform/studio). T
 
 Send JSON with `Content-Type: application/json` and `Authorization: Bearer <user-session>` to the appropriate trusted origin. Use the signed-in user's session for that environment. Keep service credentials and internal Worker callbacks out of clients and Agent bundles.
 
+History entries can include `verifiedBundle` and `older`. Respect `blocked` even when the user has confirmed. A plan with `recovery` set requires reconciliation. Never resubmit a timed-out transition until you have read the plan again. A release version and its eligibility may change between requests. Use the returned revision for every change.
+
 ## 1. Read the Store plan
 
 Send `POST /api/releases` to the Store. Replace the example IDs with the Agent ID and the active conversation UUID. Omit `thread` for a new task without a conversation.

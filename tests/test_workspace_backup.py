@@ -110,6 +110,10 @@ def test_real_generated_script_upgrade_and_rollback(tmp_path):
     )
     assert "ROLLBACK_RESTORE_COMPLETE" in result.stdout
     assert (ws / "note.md").read_text() == "before"
+    large = tmp_path / "data-only"
+    large.write_text(patch(new=b"x" * 1024 * 1024))
+    upgraded = run(CHARM_UPGRADE_PLAN_FILE=str(large), CHARM_UPGRADE_SNAPSHOT_VERSION="bbb")
+    assert upgraded.returncode == 0 and (ws / "note.md").stat().st_size == 1024 * 1024
 
 
 def test_conflict_scope_and_repeated_backup(tmp_path):

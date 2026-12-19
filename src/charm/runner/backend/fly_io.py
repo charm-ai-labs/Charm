@@ -23,6 +23,14 @@ MACHINE_TRANSITIONAL_STATES = ("stopping", "restarting", "replacing")
 DAEMON_AGENT_PORT = 8000
 
 
+def _matches_image(machine: dict, image: str) -> bool:
+    """Fly may normalize a reference. Prefer the reported digest when available."""
+    digest = (machine.get("image_ref") or {}).get("digest")
+    if digest and "@sha256:" in image:
+        return digest == image.rsplit("@", 1)[1]
+    return machine.get("config", {}).get("image") == image
+
+
 class FlyIoBackend(ExecutionBackend):
 
     def __init__(self):
@@ -200,6 +208,32 @@ class FlyIoBackend(ExecutionBackend):
                                 REGISTERED.discard(rid)
                                 CANCELLED.discard(rid)
                 def _handle_post(self):
+                    if self.path=="/release":
+                        if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
+                            self.send_error(401)
+                            return
+                        try:
+                            import io,tarfile,urllib.request,yaml
+                            n=int(self.headers.get("Content-Length",0))
+                            if n<=0 or n>16384:raise ValueError()
+                            probe=json.loads(self.rfile.read(n))
+                            ws=Path(probe["workspace"])
+                            if not ws.is_dir() or ws.is_symlink():raise ValueError()
+                            result={"boot":os.getenv("CHARM_RELEASE_BOOT"),"state":persistent_state(ws,probe["adapter"])}
+                            if probe.get("bundle_url"):
+                                with urllib.request.urlopen(probe["bundle_url"],timeout=60) as response:
+                                    payload=response.read(100*1024*1024+1)
+                                result.update(verify_loaded_bundle(ws,payload,probe["adapter"],yaml.safe_load))
+                            data=json.dumps(result).encode()
+                        except Exception:
+                            self.send_error(409)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type","application/json")
+                        self.send_header("Content-Length",str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
                     if self.path=="/restore":
                         if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
                             self.send_response(401)
@@ -809,6 +843,9 @@ class FlyIoBackend(ExecutionBackend):
                 if not machine or not isinstance(machine.get("config"), dict):
                     yield sse_pack("error", "Could not verify daemon configuration. Please retry.")
                     return
+                if config.image and "@sha256:" in config.image and not _matches_image(machine, config.image):
+                    yield sse_pack("error", "Daemon image requires a verified release change")
+                    return
                 persisted = machine["config"].get("env") or {}
                 legacy_credentials = len(machine_env(persisted)) != len(persisted)
                 outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script()
@@ -945,6 +982,49 @@ class FlyIoBackend(ExecutionBackend):
 
             async for event in _stream_restore_events(resp):
                 yield event
+
+    async def activate_release(self, session, machine_id, secret, image, claim, url):
+        """Refresh the handler, verify durable state and attest the target after a fresh boot."""
+        if not self.api or not secret or not url or "@sha256:" not in image:
+            raise RuntimeError("Incomplete daemon release configuration")
+        bootstrap = self._generate_bootstrap_script()
+        headers = {"fly-force-instance-id": machine_id, "X-Daemon-Secret": secret}
+
+        async def probe(target):
+            async with session.post(
+                f"https://{self.app_name}.fly.dev/release", headers=headers,
+                json={"workspace": claim["workspace"], "adapter": claim["adapter"], **target},
+                allow_redirects=False, timeout=aiohttp.ClientTimeout(total=100),
+            ) as response:
+                if response.status != 200:
+                    raise RuntimeError("Daemon release verification failed")
+                return await response.json()
+
+        machine = await self.api.get_machine(session, machine_id)
+        if not machine:
+            raise RuntimeError("Missing daemon machine")
+        if machine.get("config", {}).get("env", {}).get("CHARM_BOOTSTRAP_SCRIPT") != bootstrap:
+            if not await self.api.update_machine_bootstrap(session, machine_id, {"RUNNER_DAEMON_SECRET": secret}, bootstrap):
+                raise RuntimeError("Could not refresh daemon")
+            ok, _ = await self._restart_machine_after_config_update(session, machine_id)
+            if not ok or not await self._wait_for_health(session, machine_id):
+                raise RuntimeError("Daemon not ready")
+        before = await probe({})
+        nonce = os.urandom(16).hex()
+        if not await self.api.update_machine_bootstrap(
+            session, machine_id, {"RUNNER_DAEMON_SECRET": secret, "CHARM_RELEASE_BOOT": nonce}, bootstrap, image=image
+        ):
+            raise RuntimeError("Could not bind daemon runtime")
+        ok, _ = await self._restart_machine_after_config_update(session, machine_id)
+        if not ok or not await self._wait_for_health(session, machine_id):
+            raise RuntimeError("Restart failed")
+        machine = await self.api.get_machine(session, machine_id)
+        if not machine or not _matches_image(machine, image):
+            raise RuntimeError("Unexpected daemon image")
+        after = await probe({"bundle_url": url})
+        if (after.get("boot") != nonce or not before.get("state") or before["state"] != after.get("state")
+                or after.get("digest") != claim["digest"] or after.get("version") != claim["version"]):
+            raise RuntimeError("Daemon state or version mismatch")
 
     async def _wait_for_health(self, session: aiohttp.ClientSession, machine_id: str) -> bool:
         """Poll the machine's /health endpoint until it returns 200 or we time out."""
