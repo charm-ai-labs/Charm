@@ -26,6 +26,14 @@ Web Push can deliver an alert with the site closed if your browser and operating
 
 In Mini Chat, **While running** means that Charm must remain open, including in the tray. Alerts after quitting require a supported signed or packaged application, registration with the operating system and a configured push provider. The inbox remains available on return.
 
+## Unread numbers and opening an alert
+
+The bell and the running desktop app count replies across conversations. Reading a visible reply on one device updates your other connected devices. The red number disappears at zero. Turning off device alerts keeps the inbox and the running app's unread number available. An offline device reconciles when it reconnects.
+
+Click a desktop alert to open the corresponding reply, including an older reply in a conversation with newer messages. Charm checks the current account and the unread state first. If the reply has already been read or is no longer available, check the inbox. Opening the bell alone does not mark messages as read.
+
+A registered push-enabled build can request an updated count from the OS after you quit. Windows distinguishes the running taskbar overlay from the package badge. Your OS and notification settings determine where the badge appears. An alert delivered before you read on another device can remain in Notification Center while the app is closed. Charm checks it against the current unread replies when the app resumes.
+
 ## Integrate a client
 
 Use the signed-in user's access token as a bearer token on each Runner request. Keep device subscriptions private. Never put bearer tokens in notification links or log device endpoints.
@@ -52,5 +60,7 @@ A thread ID alone or a stale snapshot returns HTTP 409. Refresh before retrying.
 ## Register a device
 
 Fetch `GET /v1/notifications/key` for the public Web Push application key and available native providers. Register the browser's PushSubscription using `POST /v1/notifications/device` with `platform` set to `web`, its `endpoint`, `keys` containing `p256dh` and `auth`, and `enabled` set to true. For native providers, use the APNs token or WNS channel URI as the endpoint and the matching platform name (`apns` or `wns`). Send the same subscription with `enabled` set to false before signing out or switching accounts. Unsubscribe the browser locally as well.
+
+A successful registration returns a `subscription_id`. Store this receipt for the current account instead of persisting the native device token. A native client that has restarted can revoke that registration with `POST /v1/notifications/device/revoke` and `{"subscription_id":"<receipt>"}`. The endpoint only affects native registrations owned by the authenticated account. Renew the channel at startup and after it changes. If the provider is missing from `native` or registration returns HTTP 503, keep local notifications available while the app runs.
 
 Delivery is best effort. The service checks for unread replies before dispatch. A delayed alert may arrive after a read. Always refresh the inbox when opening a notification.

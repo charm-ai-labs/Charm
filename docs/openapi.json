@@ -2032,7 +2032,7 @@
           "Notifications"
         ],
         "summary": "Get Public Key",
-        "description": "Get the public VAPID key when push is enabled.",
+        "description": "Get the public Web Push key and enabled native providers (apns, wns).",
         "operationId": "get_public_key_v1_notifications_key_get",
         "responses": {
           "200": {
@@ -2057,13 +2057,58 @@
           "Notifications"
         ],
         "summary": "Register Push Device",
-        "description": "Register or remove this account's push subscription.",
+        "description": "Register or remove this account's push subscription. Save subscription_id to revoke on restart.",
         "operationId": "register_push_device_v1_notifications_device_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PushDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/device/revoke": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Revoke Device",
+        "description": "Revoke a native subscription belonging to the signed-in account.",
+        "operationId": "revoke_device_v1_notifications_device_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeDevice"
               }
             }
           },
@@ -2969,6 +3014,20 @@
           "endpoint"
         ],
         "title": "PushDevice"
+      },
+      "RevokeDevice": {
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Subscription Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subscription_id"
+        ],
+        "title": "RevokeDevice"
       },
       "RollbackRequest": {
         "properties": {
