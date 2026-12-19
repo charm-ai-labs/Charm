@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Use `gpt-5.4` for omitted OpenClaw models and `gpt-5.4-mini` in the interactive
+  chat example. Explicit model selections are preserved. Before January 14, 2027,
+  update existing GPT-4o and GPT-4o mini projects, check provider pricing and tool
+  support, and publish a new Agent version. Existing bundles remain unchanged.
+
 ## 0.6.1 — 2026-12-14
 
 - Require Python 3.11 or newer and refresh the development lockfile. This removes

@@ -7,6 +7,7 @@ from typing import AsyncGenerator, Optional, Tuple
 
 import aiohttp
 
+from ...contracts.uac import DEFAULT_OPENCLAW_MODEL
 from ...runner.protocol import sse_pack
 from .base import ExecutionBackend, RunConfig
 from .fly_api_client import FlyApiClient, machine_env
@@ -419,7 +420,7 @@ class FlyIoBackend(ExecutionBackend):
                     # CHARM_LLM_PROXY_BASE and CHARM_LLM_PROXY_KEY are forwarded in xenv.
                     proxy_base=env.get("CHARM_LLM_PROXY_BASE","").strip()
                     proxy_key=env.get("CHARM_LLM_PROXY_KEY","").strip()
-                    model_id=env.get("CHARM_LLM_MODEL","gpt-4o").strip()
+                    model_id=env.get("CHARM_LLM_MODEL","").strip() or "__DEFAULT_OPENCLAW_MODEL__"
                     if proxy_base and proxy_key:
                         import pathlib
                         oc_home=os.path.join(os.path.expanduser("~"),".openclaw")
@@ -474,7 +475,7 @@ class FlyIoBackend(ExecutionBackend):
                         emit(json.dumps({"type":"error","content":str(e)}))
             print("[Charm Daemon] Listening on :8000",flush=True)
             ThreadingHTTPServer(("0.0.0.0",8000),H).serve_forever()
-        """).strip()
+        """).strip().replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
 
         bash_script = (
             "#!/bin/bash\nset -e\nmkdir -p /workspace\n"

@@ -8,7 +8,7 @@ import sys
 import threading
 from typing import Any, Dict, List, Optional
 
-from ..contracts.uac import CharmConfig
+from ..contracts.uac import DEFAULT_OPENCLAW_MODEL, CharmConfig
 from ..core.io import CharmEmitter
 from ..core.logger import logger
 from .base import BaseAdapter
@@ -294,7 +294,7 @@ class CharmOpenClawAdapter(BaseAdapter):
         proxy_base = env.get("CHARM_LLM_PROXY_BASE", "").strip()
         proxy_key = env.get("CHARM_LLM_PROXY_KEY", "").strip()
 
-        raw_model = oc_config.model if oc_config else "gpt-4o"
+        raw_model = oc_config.model if oc_config else DEFAULT_OPENCLAW_MODEL
         # Strip any existing provider prefix to obtain the bare model id
         model_id = raw_model.split("/", 1)[-1] if "/" in raw_model else raw_model
 
