@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Clarify the Store preview’s version confirmation buttons and when automatic updates take effect.
+- Document the Store preview’s single installed version in the Agent header, version confirmation buttons and when automatic updates take effect.
 
 - Accept optional top-level `release_notes` in `charm.yaml`. The CLI flag overrides it for a single upload. Existing manifests need no changes.
 
