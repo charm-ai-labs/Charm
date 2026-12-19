@@ -25,12 +25,14 @@ Send `POST /api/releases` to the Store. Replace the example IDs with the Agent I
 | --- | --- |
 | `installed`, `current`, `target` | Show the selected version separately from the offered one. A first run creates the installation. |
 | `revision` | Use this installation revision for exactly one change. Read the plan again after each write. |
-| `history` | Find the exact version. Show notes, changes, required inputs, providers and pricing. Respect `blocked` and `managed`. |
+| `history` | Find the exact version. Show notes, changes, required inputs, providers and pricing. Respect `blocked` and `managed`. Only offer a switch when `verifiedBundle` is true and all workspace, access and version checks pass. |
 | `auto`, `beta`, `safe` | Keep opt-in preferences separate from eligibility for automatic updates. |
 | `busy`, `recovery` | Wait for a busy operation. Stop changes and execution if recovery is required. |
 | `previous`, `backup`, `shared`, `openclaw` | A backup timestamp applies to this workspace only. A shared daemon restart affects other chats. |
 
 For execution, check `recovery` first. An empty string in `threadVersion` blocks the conversation. A nonempty value selects the conversation version. Otherwise stop if `revoked` is true. Use `target` when `safe` and `auto` are true and `busy` is false. Use `current` otherwise. Stop if no version is available. Send the chosen `version`, `agent_id`, `input_payload` and applicable `thread_id` to Runner `POST /v1/execute`. Runner rechecks eligibility.
+
+Treat `revoked` as an execution block. Use `unavailableReason` for the installation and `threadReason` for the pinned conversation. Only `withdrawn` means the publisher withdrew the build. Other reasons include `pending`, `unpublished`, `testing_ended`, `unsupported` and `missing`. If a reason is absent or unknown, respect the block and show a generic unavailable message. Never choose a lower version automatically.
 
 The public Runner endpoint `GET /v1/versions/{agent_id}` only lists public stable releases. It cannot tell you which build an account may use.
 
@@ -76,3 +78,7 @@ Re-read the plan and verify `current` and the recovery state. After a disconnect
 ## Publisher controls
 
 Owners use the same Store route with `agent` and `action`. Use `studio` for version metrics, or `invite` and `remove` with `tester` set to the account UUID. Supply `version` for `testing`, `beta`, `rolling`, `paused`, `stable` and irreversible `revoked` actions. Starting or resuming `rolling` requires an integer `percent` from 1 to 99. Follow the [Studio release sequence](/platform/studio#releases-and-rollout) and re-read the resulting state.
+
+For a state change, send the latest Studio row’s `state` as `expectedState` and its `percent` as `expectedPercent`, including zero. Keep these separate from the requested `percent`. A stale state or percentage returns HTTP 409. Refresh the row and ask for confirmation again. Expansion must increase exposure. Resuming a paused rollout can keep its previous percentage.
+
+Use the Studio row’s `newer`, `verifiedBundle`, compatibility and state to decide which controls to show. An unlisted Agent can be relisted when its stable row reports `canRelist: true`. Recheck requirements at submission time. An unlisted Agent cannot run a private trial until listed.

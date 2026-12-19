@@ -8,21 +8,23 @@ These controls are available on the release preview. They change an Agent in you
 ## Find an update
 
 1. Sign in and open **My Agents · Updates** on the Store home page. Your first execution creates an installation record. Saving an Agent as a favorite alone does not install it.
-2. In **Available updates**, compare your current version with the offered version. Read the author's release notes. Open the Agent page for the full version history.
+2. In **Available**, compare your current version with the offered version. Read the author's release notes. Open the Agent page for the full version history.
 3. Choose **Update** for a compatible release. For **Review update**, check new tools, account access, required inputs, pricing and workspace effects. Choose **Cancel** to keep the current version while it remains eligible.
 4. Check **Recently updated** for version changes. This list includes reversions. The version shown on an existing conversation may differ from the one used for a new conversation.
 
 Confirming a version change does not grant access to a connected account or complete a checkout. Review any separate authorization or payment prompt. If a data migration is required, wait for the publisher's instructions before proceeding.
 
-**Update all compatible** skips busy Agents, paused automatic updates and changes requiring review. Check the summary for failures and review the remaining items individually. A paused rollout, a private test or a limited rollout can explain why another account sees a different offer.
+**Update all** shows the number of compatible updates it can apply. The count can be smaller than **Available**. Busy Agents, paused automatic updates and changes requiring review are skipped. Check the summary for failures and review the remaining items individually. A paused rollout, a private test or a limited rollout can explain why another account sees a different offer.
 
-The **Installed** label identifies your selection. **Next run** previews an eligible automatic update. **This chat** can identify an older conversation. Leaving a test channel does not silently install a lower version. **Legacy bundle · unverified** means the publisher or operator must supply trustworthy provenance before the release can be selected again.
+The **Installed** label identifies your selection. **Next run** previews an eligible automatic update. **This chat** can identify an older conversation. Leaving a test channel does not silently install a lower version. Open **Version history** to see dates and release notes. A row without a button is for reference only. Older releases may lack the original verification data needed for a safe switch.
+
+**Needs attention** lists Agents that need a different action. Open the Agent to check whether the version is waiting for platform support, has not been published, was withdrawn, or needs a workspace review. If your test access ended, ask the publisher about access or choose another eligible release.
 
 ## Keep a version
 
-Open the Agent and expand **Versions & updates**. Turn off **Automatically update compatible releases** to keep your selection. You can still update manually. Turn it back on to allow future compatible updates. After reverting, check that the control shows **Auto-updates paused**.
+Open the Agent and expand **Versions & updates**. Turn off **Automatic updates** to keep your selection. You can still update manually. Turn it back on to allow future compatible updates. After reverting, check that the switch is off. **Saved** appears briefly after a successful change. If a change fails, refresh the status before trying again.
 
-**Join beta releases** is a separate preference. Leaving beta changes future offers. Check the current version before assuming you have returned to stable. If needed, [choose an earlier version](/guides/rollback).
+**Beta releases** is a separate preference. Leaving beta changes future offers. Check the current version before assuming you have returned to stable. If needed, [choose an earlier version](/guides/rollback).
 
 ## When does the change take effect?
 
@@ -38,5 +40,5 @@ Open the Agent and expand **Versions & updates**. Turn off **Automatically updat
 
 - **Refresh status** reads the installation again if the page could not load it.
 - **Review and retry** checks the latest state first. If the update already succeeded, no second change is needed. Otherwise, read the refreshed details and choose **Confirm change**. A different target or an active operation can block the retry.
-- **Workspace recovery required** means the outcome is uncertain. Stop retrying and contact support with the Agent, versions, approximate time and conversation identifier. Keep passwords, tokens and private messages out of your report.
-- **Withdrawn** means new executions of that version are blocked. Select an eligible replacement. Start a new conversation if the original conversation is pinned to a withdrawn release.
+- If the workspace needs recovery, the outcome is uncertain. Stop retrying and contact support with the Agent, versions, approximate time and conversation identifier. Keep passwords, tokens and private messages out of your report.
+- If the publisher withdrew the version, new executions of that version are blocked. Select an eligible replacement. Start a new conversation if the original conversation is pinned to a withdrawn release.
