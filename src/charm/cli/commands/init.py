@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import typer
+import yaml  # type: ignore
 from rich.console import Console
 from rich.prompt import Prompt
 
@@ -12,6 +13,27 @@ app = typer.Typer(help="Initialize a new Charm agent")
 console = Console()
 
 MANIFEST_URL = "https://raw.githubusercontent.com/charm-ai-labs/charm-community-plugin/main/templates/registry.json"
+
+OFFLINE_MANIFEST = """version: "0.4.2"
+# Add optional release_notes for the current build on a compatible CLI.
+persona:
+  name: "my-agent"
+  version: "0.1.0"
+  description: "A Charm agent"
+interface:
+  input:
+    type: object
+    required: [input]
+    properties:
+      input: {type: string, title: Input}
+  output: {type: string}
+runtime:
+  adapter:
+    type: custom
+    entry_point: src.main:agent
+  lifecycle: serverless
+"""
+
 
 def fetch_manifest() -> Dict[str, Any]:
     try:
@@ -28,11 +50,11 @@ def fetch_manifest() -> Dict[str, Any]:
                     "files": [
                         {
                             "path": "charm.yaml",
-                            "content": "persona:\n  name: \"my-agent\"\n  description: \"A Charm agent\"\nruntime:\n  adapter:\n    type: python\n    entry_point: src.main:agent\n"
+                            "content": OFFLINE_MANIFEST
                         },
                         {
                             "path": ".charmignore",
-                            "content": ".env\n__pycache__/\n*.pyc\n"
+                            "content": ".env\n.env.*\ncredentials.json\n__pycache__\n*.pyc\n"
                         },
                         {
                             "path": "src/__init__.py",
@@ -125,7 +147,7 @@ def run_interactive(project_path: Path, templates: List[Dict[str, Any]]):
         create_project_from_template(project_path, template_choice, templates, agent_name, description)
 
         console.print("\n[bold green]✔ Project created successfully![/bold green]")
-        console.print(f"\nNext step:\n  [cyan]cd[/cyan] {project_path}\n  [cyan]charm push[/cyan]")
+        console.print(f"\nNext step:\n  [cyan]cd[/cyan] {project_path}\n  [cyan]charm validate .[/cyan]\n  [cyan]charm push . --dry-run[/cyan] (after login)")
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
@@ -176,7 +198,7 @@ def create_project(project_path: Path, template: str, templates: List[Dict[str, 
 
     try:
         create_project_from_template(project_path, template, templates)
-        console.print("\nNext step:\n  [cyan]cd[/cyan] " + str(project_path) + "\n  [cyan]charm push[/cyan]")
+        console.print("\nNext step:\n  [cyan]cd[/cyan] " + str(project_path) + "\n  [cyan]charm validate .[/cyan]\n  [cyan]charm push . --dry-run[/cyan] (after login)")
     except Exception as e:
         console.print(f"[bold red]Error loading template:[/bold red] {e}")
         if project_path.exists():
@@ -191,7 +213,6 @@ def create_project_from_template(
     name: Optional[str] = None,
     description: Optional[str] = None,
 ):
-    import re
     tpl_data = next((t for t in templates if t["id"] == template), None)
     if not tpl_data:
         raise Exception(f"Template '{template}' not found in manifest.")
@@ -201,12 +222,24 @@ def create_project_from_template(
         content = file_obj["content"]
         
         # Customize charm.yaml if name/desc provided
-        if file_obj["path"] == "charm.yaml":
-            if name:
-                content = re.sub(r'name: "[^"]*"', f'name: "{name}"', content)
-            if description:
-                content = re.sub(r'description: "[^"]*"', f'description: "{description}"', content)
-                
+        if file_obj["path"] == "charm.yaml" and (name or description):
+            # Edit only persona scalars, preserving comments and nested descriptions.
+            root = yaml.compose(content, Loader=yaml.SafeLoader)
+            if not isinstance(root, yaml.MappingNode):
+                raise ValueError("Expected a manifest mapping")
+            persona = next((v for k, v in root.value if k.value == "persona"), None)
+            if not isinstance(persona, yaml.MappingNode):
+                raise ValueError("Expected a persona mapping")
+            values = {"name": name, "description": description}
+            edits = []
+            for key, node in persona.value:
+                value = values.get(key.value)
+                if value and isinstance(node, yaml.ScalarNode):
+                    edits.append((node.start_mark.index, node.end_mark.index, value))
+            for start, end, value in sorted(edits, reverse=True):
+                newline = "\n" if content[start:end].endswith("\n") else ""
+                content = content[:start] + json.dumps(value, ensure_ascii=False) + newline + content[end:]
+
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding="utf-8")
         

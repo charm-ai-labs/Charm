@@ -1,4 +1,7 @@
 version: "0.4.3"
+release_notes: |-
+  Adds multi-turn chat with optional Google profile lookup.
+  Approve the profile tool before using your connected account.
 persona:
   name: Interactive Chat Agent
   version: "0.2.53"
@@ -28,7 +31,6 @@ runtime:
     entry_point: src.main:agent
     environment_variables:
       models: [OPENAI_API_KEY]
-  mode: standard
   lifecycle: interactive
 policies:
   allow_internet_access: true

@@ -1,9 +1,9 @@
 ---
 title: charm run
-summary: Execute your agent locally with identical boundaries to the Cloud Runner.
+summary: Run local input tests and optional Docker simulations.
 ---
 
-Run a Charm agent locally.
+`--input` sends text under the `input` key. Use `--json` for any other key, such as `query`, or to provide multiple properties. Hosted access, managed storage and notifications need separate tests.
 
 Use `charm run` while developing agent logic, testing input schemas, and checking runtime compatibility before publishing.
 

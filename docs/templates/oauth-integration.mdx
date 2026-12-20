@@ -1,6 +1,6 @@
 ---
 title: OAuth Integration Agent Template
-summary: Skeleton documentation for agents that require user-authorized OAuth connections.
+summary: Configure agents that require user-authorized OAuth connections.
 ---
 
 There is **no** `charm init --template oauth-integration` starter in the CLI. OAuth is configured in `charm.yaml` with `auth.providers` on top of any scaffold template (for example `python` or `openclaw`).
@@ -48,8 +48,11 @@ Provider settings must also be configured in the provider dashboard, such as Goo
 
 ```bash
 charm validate
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## Testing Checklist
 

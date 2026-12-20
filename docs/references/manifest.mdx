@@ -17,7 +17,10 @@ This is a fully annotated example to understand specific capabilities or customi
 # Charm Agent Manifest (Annotated Reference)
 # ==================================================================
 
-version: "{manifest_version}"  # [System] The UAC Spec version (Do not change manually).
+version: "0.4.2"  # Manifest format. Keep this independent of the Agent release.
+release_notes: |-
+  Adds a choice of research depth.
+  Fixes empty report exports.
 
 # ------------------------------------------------------------------
 # 1. Identity & Store Metadata
@@ -195,8 +198,8 @@ runtime:
   # --------------------------------------------------------------
   # Base Image
   # --------------------------------------------------------------
-   # Override standard images with your own custom Docker image
-  # custom_image: "ghcr.io/your-org/my-agent-image:latest"
+  # Hosted jobs require a platform-approved runtime digest.
+  # Leave custom_image unset to use the configured default.
 
   # --------------------------------------------------------------
   # Execution Mode
@@ -238,6 +241,9 @@ Keep the top-level Agent `id` stable across releases. Change `persona.version` f
 
 |Section|Field|Type|Description|
 |--------|-----------|--------------------------|-------------------------|
+| Root | version | String | Manifest format, currently 0.4.x. |
+| | id | String | Stable Agent identity. Keep the generated value across releases. |
+| | release_notes | String | Optional public notes, up to 4,000 characters. |
 | Persona   | name | String|Public display name of the agent.  |
 |  |  version  | String |The semantic version of the agent (e.g., 1.0.0). |
 |  |  description  | String |Short tagline for search results and cards. |
@@ -250,14 +256,17 @@ Keep the top-level Agent `id` stable across releases. Change `persona.version` f
 | Interface  | input| Schema|Standard JSON Schema defining user inputs.  |
 |  |  ui | Object| Maps input keys to UI widgets (e.g. textarea, file). |
 |  |  state | Schema |Optional JSON Schema defining persistent state.|
-|Runtime| adapter.type| Enum |crewai, langchain, langgraph, custom, openclaw.|
-| |entry_point| String| Python path (module:obj). Optional for openclaw.|
-| |environment_variables |Object |Map of 'models' and 'tools' requiring Env keys (e.g., OPENAI_API_KEY).|
+|Runtime| adapter.type| String | Installed adapter, for example custom, openclaw or hermes. |
+| |adapter.entry_point| String| Python path (module:obj). Optional for openclaw.|
+| |adapter.environment_variables |Object |Map of 'models' and 'tools' requiring Env keys (e.g., OPENAI_API_KEY).|
 | |config |Object |Engine-specific configuration (e.g. OpenClaw system_prompt, model).|
 | |skills |List |List of MCP Skills to mount.|
 | |custom_image |String |Custom Docker image URI for the runtime environment.|
 | |memory |Object |Configuration for persistent memory and state storage (e.g., provider).|
 | |telemetry |List |List of telemetry exporter names to enable.|
-| |mode |Enum |standard (Default), full. Selects the container environment (Deprecated).|
+| |lifecycle |Enum |serverless, interactive or daemon. |
+| |capabilities.data_schema |String | Persistent data compatibility identifier for managed updates. |
+| |capabilities.manages_own_history |Boolean | Indicates that the Agent manages its conversation history. |
+| |capabilities.resume_input_key |String | Public string input accepting continuation context, only after testing safe Resume behavior. |
 | Auth|providers |List |List of OAuth providers.|
 |Policies| max_steps |Integer |Maximum execution steps to prevent infinite loops.|

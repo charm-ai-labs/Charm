@@ -1,6 +1,6 @@
 ---
 title: Python Agent Template
-summary: Skeleton documentation for the minimal Python/custom agent template.
+summary: Configure the minimal Python/custom agent template.
 ---
 
 The Python template is the simplest way to build a Charm agent. It is a good fit for agents that call APIs, transform text, run lightweight data processing, or wrap an existing Python function.
@@ -42,8 +42,9 @@ The entry point should resolve to an object or callable that the runner can invo
 ```text
 my-agent/
 ├── charm.yaml
-├── requirements.txt
+├── .charmignore
 └── src/
+    ├── __init__.py
     └── main.py
 ```
 
@@ -58,7 +59,7 @@ charm run . --input "Summarize this idea"
 Run with JSON input:
 
 ```bash
-charm run . --json '{"message": "Summarize this idea"}'
+charm run . --json '{"input": "Summarize this idea"}'
 ```
 
 Validate before publishing:
@@ -70,10 +71,11 @@ charm validate .
 ## Run and Publish
 
 ```bash
-charm run
-charm validate
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## When to Choose Another Template
 

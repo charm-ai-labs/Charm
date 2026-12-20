@@ -7,7 +7,7 @@ This guide covers the Agent release preview. To update an installed Agent, see [
 
 ## Agent Version
 
-Keep the Agent `id` and the manifest specification version unchanged. Increment `persona.version` in `charm.yaml` for each new bundle. Once registered, even a draft cannot be overwritten.
+Keep the Agent `id` and the manifest specification version unchanged. Increment `persona.version` in `charm.yaml` for each new bundle. Once registered, even a draft bundle cannot be overwritten.
 
 ```yaml
 persona:
@@ -16,6 +16,11 @@ release_notes: |-
   Adds CSV export.
   Fixes empty reports.
 ```
+
+Merge the example into the existing `persona` block. Keep its name and description.
+The CLI accepts three numeric components. Use Studio to distribute a beta of
+`0.2.0` instead of adding a `-beta` suffix. Even a draft reserves the version.
+You can edit its notes in Studio until promotion. Code changes require a new build.
 
 Use semantic versioning where possible:
 
@@ -33,7 +38,7 @@ Automatic updates require an idle installation with automatic updates enabled, a
 
 ## Persistent workspaces
 
-OpenClaw uses a [workspace update](/platform/agentic-merge). For Hermes and other persistent runtimes, declare the same nonempty `runtime.capabilities.data_schema` identifier only after verifying that both versions can read and write the same data. Missing or different identifiers block managed switching. A daemon restart affects all conversations.
+OpenClaw uses a [workspace update](/platform/agentic-merge). If neither release declares a schema, OpenClaw still checks the workspace and backup. If either declares one, both must supply the same nonempty value. For Hermes and other persistent runtimes, declare the same nonempty `runtime.capabilities.data_schema` identifier only after verifying that both versions can read and write the same data. Missing or different identifiers block managed switching. A daemon restart affects all conversations.
 
 Add the identifier under the existing runtime settings of both compatible builds.
 
@@ -71,6 +76,6 @@ Hermes uses the persistent `.hermes` directory. The release probe compares state
 
 ## Compatibility with previous installations
 
-Keep the same nonempty data_schema value only when both versions can safely open the same workspace. OpenClaw also accepts two legacy manifests with no schema declaration. Introducing, removing or changing that value blocks an in-place transition. Plan a separate migration and recovery test first.
+Keep the same nonempty `data_schema` value only when both versions can safely open the same workspace. OpenClaw also accepts two legacy manifests with no schema declaration. Introducing, removing or changing that value blocks an in-place transition. Plan a separate migration and recovery test first.
 
 Keep an independent record of each original bundle digest. A current storage download alone cannot authenticate a historical release. Without that evidence, publish a new build for new installations.

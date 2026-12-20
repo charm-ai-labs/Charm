@@ -13,7 +13,7 @@ When you run `charm init`, the CLI fetches:
 https://raw.githubusercontent.com/charm-ai-labs/charm-community-plugin/main/templates/registry.json
 ```
 
-Each manifest entry lists files (as JSON strings) to write into the new project directory. After a PR merges to **`main`**, the template is available globally on the next `charm init`.
+Each manifest entry lists files (as JSON strings) to write into the new project directory. After a PR merges to **`main`**, the registry workflow rebuilds the index. Check that the generated file contains your changes before testing a fresh `charm init`.
 
 Offline fallback: if the manifest cannot be fetched, the CLI scaffolds a minimal Python template.
 
@@ -24,7 +24,7 @@ You **do not** write Python loader code — only a JSON entry in the manifest.
 ### Step 1: Prepare your template entry
 
 > [!TIP]
-> **Discoverability:** Templates merged into this manifest are automatically displayed in the **[Charm Store Templates Registry](https://store.charmos.io/templates)** for the whole community to discover and scaffold.
+> **Discoverability:** After the index rebuild, templates are displayed in the **[Charm Store Templates Registry](https://store.charmos.io/plugins)** for the whole community to discover and scaffold.
 
 ```json
 {
@@ -33,7 +33,7 @@ You **do not** write Python loader code — only a JSON entry in the manifest.
   "author": "Your Name",
   "tags": ["sales", "outreach"],
   "github_url": "https://github.com/YourOrg/your-repo",
-  "post_init_message": "  ├── charm.yaml\n  ├── .charmignore\n  └── src/\n      └── main.py\n\nNext: charm push",
+  "post_init_message": "  ├── charm.yaml\n  ├── .charmignore\n  └── src/\n      └── main.py\n\nNext: charm validate .",
   "files": [
     {
       "path": "charm.yaml",
@@ -41,7 +41,7 @@ You **do not** write Python loader code — only a JSON entry in the manifest.
     },
     {
       "path": ".charmignore",
-      "content": ".env\n.venv\n__pycache__/\n*.pyc\n"
+      "content": ".env\n.env.*\ncredentials.json\n.venv\n__pycache__\n*.pyc\n"
     },
     {
       "path": "src/__init__.py",
@@ -67,10 +67,10 @@ You **do not** write Python loader code — only a JSON entry in the manifest.
 ### Step 2: Open a pull request
 
 1. Fork [charm-ai-labs/charm-community-plugin](https://github.com/charm-ai-labs/charm-community-plugin)
-2. Append your object to the `templates` array in `templates/registry.json`
-3. Submit a PR for review
+2. Copy `templates/manifests/_example.json` to `templates/manifests/my-sales-agent.json` and replace its contents with your entry. The registry is generated.
+3. Verify the embedded YAML against the SDK, test the generated project locally, and submit a PR for review. Avoid putting shared Agent IDs or credentials in starter files.
 
-After merge to `main`, your template appears in `charm init` (interactive menu or `--template <id>`).
+For future builds, document `persona.version`, optional `release_notes` and any [persistent data requirements](/guides/version-control).
 
 ## Templates vs runtime plugins
 

@@ -3,7 +3,7 @@ title: Validation
 summary: Validate your agent configuration before deployment.
 ---
 
-Validation checks whether your project is ready to run and publish.
+Run [local validation](/cli/validate) on trusted projects. It can import Python code. A passing result does not establish that hosted dependencies are available.
 
 ## Run Validation
 
@@ -17,7 +17,7 @@ charm validate .
 - Manifest schema is valid.
 - Adapter type is supported.
 - Entry point is importable or executable.
-- Auth providers are recognized.
+- Auth provider IDs have a supported format. Check provider availability separately.
 - Policies and pricing are well-formed.
 - Paths are portable.
 - Interface schema is valid.
@@ -32,7 +32,7 @@ charm validate .
 
 ## Before Publishing
 
-Always run:
+For the trusted Python starter, run the following. Use `--json` with the declared keys for other inputs.
 
 ```bash
 charm validate .

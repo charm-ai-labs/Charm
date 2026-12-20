@@ -1,6 +1,6 @@
 ---
 title: Interactive Agent Template
-summary: Skeleton documentation for agents that stream real-time conversations through the interactive worker.
+summary: Configure agents that stream real-time conversations through the interactive worker.
 ---
 
 Interactive agents are designed for real-time conversations and streaming responses. They are routed through Charm's interactive worker instead of the standard serverless execution path.
@@ -19,7 +19,7 @@ Use this lifecycle for chat-style agents that need low-latency streaming, thread
 
 ## Configuration Surface
 
-Document these fields:
+Review the following fields. For a complete example with scoped OAuth, see the [interactive chat project](https://github.com/charm-ai-labs/Charm/tree/main/examples/interactive-chat-agent).
 
 - `runtime.lifecycle: interactive`
 - `runtime.adapter.type`
@@ -58,8 +58,11 @@ runtime:
 
 ```bash
 charm validate .
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## Limitations
 

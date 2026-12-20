@@ -13,12 +13,14 @@ Exclude files that are large, private, generated, or irrelevant to runtime execu
 
 ```gitignore
 .env
-.venv/
-node_modules/
-__pycache__/
-.git/
-dist/
-build/
+.env.*
+credentials.json
+.venv
+node_modules
+__pycache__
+.git
+dist
+build
 *.log
 *.csv
 ```
@@ -33,10 +35,14 @@ build/
 
 ## Before Publishing
 
-Use:
+The preview SDK reads `.charmignore` before packaging and leaves both `.charmignore` and `.gitignore` out of the archive. Git exclusions alone do not exclude files from a Charm upload.
+
+Rules match individual file and directory names throughout the project. Use a bare directory name for compatibility across CLI versions. Git negation rules and path-specific patterns are unsupported. Keep private files outside the project.
+
+After signing in, preview the metadata and bundle size.
 
 ```bash
 charm push . --dry-run
 ```
 
-to inspect what will be uploaded.
+The preview can add a missing Agent ID to the manifest. It does not list every bundled file. Review the source directory separately before uploading.

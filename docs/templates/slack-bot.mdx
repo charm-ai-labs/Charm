@@ -26,11 +26,11 @@ runtime:
 You will typically need:
 
 - Slack app credentials.
-- Bot token or OAuth connection.
+- A scoped OAuth connection for supported Slack tools.
 - Event routing configuration.
 - A production daemon runtime.
 
-For the OAuth option, declare `auth.mode: mcp`, the Slack integration and explicit installed tools. In staging, test a Slack operation through the scoped MCP session; the Agent receives no raw Slack token. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
+The starter provides a prompt and skill configuration. It does not register events or grant Slack access. For the OAuth option, declare `auth.mode: mcp`, the Slack integration and explicit installed tools. In staging, test a Slack operation through the scoped MCP session; the Agent receives no raw Slack token. See [Daemon OAuth credentials](/templates/daemon#oauth-credentials).
 
 ## Development Flow
 

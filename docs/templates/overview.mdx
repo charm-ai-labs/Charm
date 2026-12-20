@@ -3,9 +3,7 @@ title: Starter Templates
 summary: Browse pre-built agent templates to jumpstart your Charm project.
 ---
 
-Templates are starter projects that give you a working `charm.yaml`, source file, and dependency setup for a common agent pattern.
-
-Use a template when you want to start from a known runtime shape instead of wiring a manifest from scratch.
+Start with a manifest and supporting files from the [community registry](/guides/community-templates). Downloaded templates can change independently of your CLI. Review their files before running validation or code.
 
 ## Create from a Template
 
@@ -23,19 +21,18 @@ charm run . --input "Hello"
 
 ## Template Categories
 
-The first seven rows are **CLI scaffolding templates**: use `charm init <dir> --template <id>` with the exact IDs in each linked page (for example `research-agent`, not `research`). Run `charm init --help` or `charm init . --interactive` to see all IDs.
-
-The last three rows are **configuration guides** for common lifecycles and OAuth. They are not separate `charm init` template names—start from any scaffold above and adjust `charm.yaml`.
+The first eight entries are projects. Use `charm init my-agent --interactive` to list available IDs. If the registry is unavailable, the CLI offers only the offline Python starter. The final three links explain how to configure an existing project.
 
 | Template | Best For | Runtime Shape |
 | --- | --- | --- |
-| [Python Agent](/templates/python) | Minimal custom Python agents | Serverless |
-| [Research Agent](/templates/research) | Topic research and synthesis | Serverless |
-| [Code Review Agent](/templates/code-review) | Developer workflow automation | Serverless |
-| [Customer Support Agent](/templates/customer-support) | Support triage and response drafting | Daemon |
-| [Data Pipeline Agent](/templates/data-pipeline) | Structured processing and data workflows | Serverless |
-| [Slack Bot](/templates/slack-bot) | Chat and workspace automation | Daemon or integration-oriented |
-| [OpenClaw Skill Agent](/templates/openclaw) | Browser/tools-heavy agent execution | Full runtime |
+| [Python Agent (`python`)](/templates/python) | Minimal custom Python agents | Serverless |
+| [Research Agent (`research-agent`)](/templates/research) | Topic research and synthesis | Serverless |
+| [Code Review Agent (`code-review-agent`)](/templates/code-review) | Developer workflow automation | Serverless |
+| [Customer Support Agent (`customer-support-agent`)](/templates/customer-support) | Support triage and response drafting | Daemon |
+| [Data Pipeline Agent (`data-pipeline-agent`)](/templates/data-pipeline) | Structured processing and data workflows | Serverless |
+| [Slack Bot (`slack-bot`)](/templates/slack-bot) | Chat and workspace automation | Daemon or integration-oriented |
+| [OpenClaw Skill Agent (`openclaw`)](/templates/openclaw) | Browser/tools-heavy agent execution | Serverless by default |
+| [Hermes Agent (`hermes-agent`)](/templates/hermes) | Persistent memory and Skills | Daemon with a separately installed adapter |
 | [Interactive Agent](/templates/interactive) | Real-time chat and streaming | Interactive |
 | [Daemon Agent](/templates/daemon) | Always-on background agents | Daemon |
 | [OAuth integration](/templates/oauth-integration) | Agents requiring user-authorized accounts | Any lifecycle (via `auth.providers`) |
@@ -46,12 +43,12 @@ The last three rows are **configuration guides** for common lifecycles and OAuth
 - Choose **OpenClaw** when the agent needs tool-rich browser or desktop-style automation.
 - Read the **Interactive**, **Daemon**, and **OAuth integration** guides when you need those runtime or auth shapes, then apply them to your manifest (possibly starting from `python`, `openclaw`, `slack-bot`, or `customer-support-agent`).
 
-## What Every Scaffolding Template Includes
+## Prepare the first release
 
-- `charm.yaml` manifest.
-- Agent entry point.
-- Dependency file.
-- Example input schema.
-- Runtime adapter configuration.
+Code-based starters include a Python entry point. OpenClaw can run from configuration alone. Add a dependency file if needed. A scaffold does not provision tools, credentials, model access or a hosted runtime.
+
+1. Choose an Agent name and set `persona.version`. Keep the top-level `version` for the manifest format.
+2. For persistent data, read the [compatibility rules](/guides/version-control#persistent-workspaces) before publishing your first build.
+3. Fill in optional `release_notes`. Follow the [draft workflow](/quickstart/publish) to test before promotion. Keep the generated `id` and increment `persona.version` for the next build.
 
 After selecting a template, review the manifest before publishing. The manifest controls how the Store renders inputs and how the runner executes your agent.

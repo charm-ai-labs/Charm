@@ -49,7 +49,7 @@ Preview the payload without publishing:
 charm push . --dry-run
 ```
 
-This requires login and can write a missing Agent ID to `charm.yaml`. It prints the bundle size and metadata, then exits before upload and size enforcement. Check exclusions separately. The upload limit is 50 MiB.
+This requires login and can write a missing Agent ID to `charm.yaml`. If the CLI cannot safely save it, add a top-level UUID once, then keep it unchanged. It prints the bundle size and metadata, then exits before upload and size enforcement. Check exclusions separately. The upload limit is 50 MiB.
 
 ## Bundle Rules
 
@@ -63,7 +63,7 @@ Use `.charmignore` to exclude files that should not be uploaded, such as:
 - local datasets,
 - build artifacts.
 
-Never commit or publish private credentials.
+The preview SDK excludes `.env.*`, `credentials.json`, `.charmignore` and `.gitignore` by default. Keep private data outside the project. See [bundle exclusions](/guides/charmignore) for patterns and limitations.
 
 ## Versioning
 
@@ -81,4 +81,4 @@ charm push . --draft --release-notes "Adds CSV export. Requires access to the se
 | `draft` | Open [Studio](/platform/studio#releases-and-rollout) and choose a test channel. |
 | `published` | Verify the stable listing and run a smoke test. |
 
-An active percentage rollout or a numeric version no higher than the current stable version also keeps an upload in draft. Pause a competing rollout before promoting a different build. A prerelease suffix keeps the build out of stable. Use a new numeric version for stable promotion. To promote an eligible numeric draft, use Studio without re-uploading. See [Version control](/guides/version-control).
+An active percentage rollout or a numeric version no higher than the current stable version also keeps an upload in draft. Pause a competing rollout before promoting a different build. The CLI accepts three numeric components. Select Beta in Studio for early access. To promote an eligible numeric draft, use Studio without re-uploading. See [Version control](/guides/version-control).

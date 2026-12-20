@@ -15,15 +15,18 @@ Use this template for OpenClaw agents that rely on tools, skills, browser automa
 
 ## Runtime Configuration
 
-OpenClaw agents natively use the heavy openclaw runtime image:
+The starter uses the serverless lifecycle by default. Keep a nonempty system prompt in the runtime block.
 
 ```yaml
 runtime:
   adapter:
     type: "openclaw"
+  config:
+    system_prompt: "Help the user organize their workspace."
+  lifecycle: serverless
 ```
 
-Use daemon lifecycle when the agent should stay alive:
+To use a shared, long-running workspace, change the existing lifecycle field before the first release. Preserve the other runtime fields.
 
 ```yaml
 runtime:

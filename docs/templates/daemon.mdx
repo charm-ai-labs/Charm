@@ -1,6 +1,6 @@
 ---
 title: Daemon Agent Template
-summary: Skeleton documentation for always-on agents that run through the daemon lifecycle.
+summary: Configure always-on agents that run through the daemon lifecycle.
 ---
 
 Daemon agents are always-on or long-lived agents. They are used when a task should keep running beyond a single request, maintain state between events, or respond to external triggers.
@@ -19,7 +19,7 @@ Use this lifecycle for agents that need persistent background execution, schedul
 
 ## Configuration Surface
 
-Document these fields:
+Review these fields before the first release.
 
 - `runtime.lifecycle: daemon`
 - `runtime.adapter.type`
@@ -31,6 +31,8 @@ Example:
 runtime:
   adapter:
     type: "openclaw"
+  config:
+    system_prompt: "Help the user organize their tasks."
   lifecycle: "daemon"
 ```
 
@@ -72,8 +74,11 @@ The Fly app acts as the machine pool for daemon agents. Individual daemon machin
 
 ```bash
 charm validate .
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## Operational Notes
 

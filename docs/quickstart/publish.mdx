@@ -7,7 +7,7 @@ Please make sure to review our current technical specifications and limitations 
 
 ### Runtime Environments
 
-Charm automatically selects the optimal container base image depending on your framework (`adapter.type`). See [Base Images](/platform/base-images) for more information on available runtimes and how to inject your own custom Docker image.
+Charm automatically selects the optimal container base image depending on your framework (`adapter.type`). See [Base Images](/platform/base-images) for more information on available runtimes and hosted image approval requirements.
 
 ### Technical Constraints
 
@@ -32,7 +32,7 @@ Please read this section carefully. Most deployment failures are caused by viola
 
 4. **System Package Installation**
    - While `apt-get` is technically available inside the container, installing system packages at runtime is **strongly discouraged** for serverless jobs because packages are not persisted between invocations and will significantly slow down each cold start.
-   - **Solution**: If you need system binaries like **FFmpeg** or **Chrome**, use an adapter that provides them (e.g., `adapter.type: "openclaw"` includes FFmpeg, Node.js, and browser libraries) or provide your own `custom_image` in `charm.yaml` with everything pre-installed.
+   - **Solution**: If you need system binaries like **FFmpeg** or **Chrome**, use an adapter that provides them (e.g., `adapter.type: "openclaw"` includes FFmpeg, Node.js, and browser libraries) or arrange a [platform-approved runtime](/platform/base-images#custom-images) with the required dependencies.
 
 5. **No Absolute Paths**
    - The runner executes in a dynamic container. **Do NOT** use hardcoded paths like `/Users/me/project/...`.
@@ -58,11 +58,13 @@ import AuthLogin from '/snippets/auth-login.mdx';
 
 Refer to the [Manifest Configuration Guide](/guides/manifest) and [Manifest Reference](/references/manifest) for guidance on how to author a charm.yaml.
 
+For a new project, keep the generated `id` after the first preview. For each update, change the existing `persona.version` to a new three-part number and write optional top-level `release_notes`. Keep the manifest format version unchanged. Plan [persistent workspace compatibility](/guides/version-control#persistent-workspaces) before the first upload.
+
 #### Local Validation & Development
 
 Step A: Static Analysis
 
-Use Pydantic to validate that the YAML fields conform to the UAC schema.
+Review the project before validating. The CLI checks the manifest and can import your Python entry point.
 
 ```bash
 charm validate .
@@ -77,8 +79,9 @@ See [Local Run](../guides/local-run) for detailed information.
 On the release preview, check [CLI support](/cli/push) and upload a draft first.
 
 ```bash
+charm auth whoami
 charm push . --dry-run
-charm push . --draft --release-notes "Adds a summary to exported reports"
+charm push . --draft
 ```
 
-Read the registration status. Pending and draft versions do not replace stable. Follow [Version control](/guides/version-control) to test and promote the build. Only use `charm push .` without `--draft` when immediate publication is intended.
+Read the registration status. The CLI submits the notes you previewed. For a one-off override, use the same `--release-notes` value for both commands. Pending and draft versions do not replace stable. Follow [Version control](/guides/version-control) to test and promote the build. Only use `charm push .` without `--draft` when immediate publication is intended.

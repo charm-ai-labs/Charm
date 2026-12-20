@@ -19,3 +19,22 @@ must approve the new tool policy and, if needed, grant the identity scopes.
 Acceptance: connect/allow, send a message, verify a multi-turn reply, verify an
 undeclared tool is denied and confirm no provider token reaches the Agent. This
 sample does not claim native process Pause/Resume or exactly-once external writes.
+
+## Test a release
+
+Use a separate test project for each Agent. Review the code before validation.
+Check that `charm push --help` includes `--draft` and `--release-notes` and
+confirm the target account and Store environment before uploading.
+
+```bash
+charm validate .
+charm auth whoami
+charm push . --dry-run
+charm push . --draft
+```
+
+The preview can write a missing top-level `id`. Keep it for subsequent uploads.
+Increment `persona.version` and update the optional top-level `release_notes`
+for each new build. A plain push can publish immediately. Use Studio to review
+the draft and its tools before expanding access. Test consent, disconnect
+and reconnect on a listed test Agent with a disposable provider account.

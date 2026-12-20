@@ -25,7 +25,7 @@ Start an interactive prompt for template selection:
 charm init my-agent --interactive
 ```
 
-Create a single file from a template:
+Create only the Python starter manifest in an existing project. Supply the entry point separately.
 
 ```bash
 charm init . --create charm.yaml
@@ -37,22 +37,23 @@ charm init . --create charm.yaml
 | --- | --- |
 | `name` | Agent directory path. Use `.` for the current directory. |
 | `--template` | Template to use. Defaults to `python`. Valid values are fetched dynamically from the community templates registry (e.g., `python`, `openclaw`, `slack-bot`). |
-| `--create` | Create a single file instead of a full project. |
+| `--create` | Write the Python starter manifest to the supplied filename. Use `charm.yaml` for discovery. |
 | `--interactive`, `-i` | Launch guided template selection. |
 
 ## Generated Structure
 
-Most templates produce:
+The default Python starter produces these files. Other templates can be configuration-only.
 
 ```text
 my-agent/
 ├── charm.yaml
-├── requirements.txt or pyproject.toml
+├── .charmignore
 └── src/
+    ├── __init__.py
     └── main.py
 ```
 
-After scaffolding, run:
+Review the generated code before validation, which can import the entry point. Offline mode only supplies the Python starter. For that starter, run the following commands.
 
 ```bash
 cd my-agent

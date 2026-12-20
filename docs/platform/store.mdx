@@ -26,15 +26,19 @@ On the release preview, select the **My Agents** library icon next to the notifi
 
 ## What Developers Publish
 
-Developers publish an agent bundle and manifest with:
+Developers can register a versioned bundle for review.
 
 ```bash
-charm push .
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 The Store reads metadata from `charm.yaml`, including:
 
-- `persona`,
+- `persona`, including the Agent version,
+- optional `release_notes` for this version,
 - `pricing`,
 - `interface`,
 - `auth`,
@@ -44,7 +48,7 @@ The Store reads metadata from `charm.yaml`, including:
 
 When a user runs an agent, the Store sends the request to the runner. The runner validates auth, billing, runtime mode, environment variables, and bundle location before starting execution.
 
-The chain-link icon next to Notifications opens **Connected apps**, where signed-in users can review or disconnect their shared OAuth connections. See [Manage Connected Apps](/platform/oauth#manage-connected-apps).
+The chain-link icon in the top navigation opens **Connected apps**, where signed-in users can review or disconnect their shared OAuth connections. See [Manage Connected Apps](/platform/oauth#manage-connected-apps).
 
 ## Developer Checklist
 

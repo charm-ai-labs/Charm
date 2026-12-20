@@ -26,8 +26,12 @@ DEFAULT_API_BASE = "https://store.charmos.io/api"
 IGNORE_SET = {
     ".env",
     ".env.local",
+    ".env.*",
+    "credentials.json",
     "secrets.json",
     ".git",
+    ".charmignore",
+    ".gitignore",
     ".DS_Store",
     "__pycache__",
     "venv",
@@ -62,7 +66,7 @@ def get_user_ignores(source_dir: Path) -> set:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith("#"):
-                        user_ignores.add(line)
+                        user_ignores.add(line.rstrip("/"))
             console.print(f"[dim]Loaded .charmignore: {len(user_ignores)} rules[/dim]")
         except Exception:
             pass
@@ -132,7 +136,7 @@ def ensure_agent_id(yaml_path: Path, current_data: dict) -> str:
 
         for line in lines:
             new_lines.append(line)
-            if not inserted and line.strip().startswith("version:"):
+            if not inserted and line.startswith("version:"):
                 new_lines.append(f'id: "{new_id}"  # [System] Unique Identity')
                 inserted = True
 
@@ -142,10 +146,13 @@ def ensure_agent_id(yaml_path: Path, current_data: dict) -> str:
         if new_lines and new_lines[-1].strip() != "":
             new_lines.append("")
 
-        yaml_path.write_text("\n".join(new_lines), encoding="utf-8")
+        updated = "\n".join(new_lines)
+        if yaml.safe_load(updated) != current_data:
+            raise ValueError("Could not add an ID without changing other manifest fields")
+        yaml_path.write_text(updated, encoding="utf-8")
 
     except Exception as e:
-        console.print(f"[red]Failed to write ID back to file: {e}[/red]")
+        raise ValueError("Set and save a top-level Agent ID before pushing this version.") from e
 
     return new_id
 

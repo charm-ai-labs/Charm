@@ -26,16 +26,7 @@ import BaseImageMapping from '/snippets/base-image-mapping.mdx';
 > [!TIP]
 > **Community Plugins**: Instead of building your own image from scratch, you can discover pre-built custom runtimes with tools like FFmpeg or Chromium in the [Community Plugins Registry](https://github.com/charm-ai-labs/charm-community-plugin).
 
-If the default images do not meet your needs (e.g., you need specialized system libraries, custom rendering engines, or are building your own adapter), you can override this behavior by providing a `custom_image` URL.
-
-```yaml
-runtime:
-  adapter:
-    type: "custom"
-  custom_image: "ghcr.io/your-org/your-custom-runtime:latest"
-```
-
-When `custom_image` is declared, the Cloud Runner completely ignores the adapter mapping and boots your provided Docker image directly.
+Use `runtime.custom_image` for [local Docker testing](/guides/custom-runtimes). In the hosted release preview, a custom reference must match the configured, approved image digest exactly. Leave it unset to use that default. Confirm platform support before distributing any build that depends on a different image. Changing the declared image of a persistent workspace requires a separate migration.
 
 Third-party adapter plugins (registered via `charm.adapters` entry points) **require** a `custom_image` that installs the plugin package — see [Custom Adapters](/guides/custom-adapters).
 

@@ -1,4 +1,7 @@
 version: "0.4.2"
+release_notes: |-
+  Checks a GitHub repository using one read-only tool.
+  Connect GitHub to use this version.
 persona:
   name: "GitHub Connection Check"
   version: "0.1.1"
