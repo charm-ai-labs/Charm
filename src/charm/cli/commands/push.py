@@ -59,17 +59,20 @@ MAX_BUNDLE_SIZE_MB = 50.0
 
 def get_user_ignores(source_dir: Path) -> set:
     ignore_file = source_dir / ".charmignore"
-    user_ignores = set()
-    if ignore_file.exists():
-        try:
-            with open(ignore_file, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        user_ignores.add(line.rstrip("/"))
-            console.print(f"[dim]Loaded .charmignore: {len(user_ignores)} rules[/dim]")
-        except Exception:
-            pass
+    user_ignores: set[str] = set()
+    try:
+        # A missing file is optional. A broken or unreadable policy must stop the upload.
+        ignore_file.lstat()
+    except FileNotFoundError:
+        return user_ignores
+    if ignore_file.is_symlink() or not ignore_file.is_file():
+        raise ValueError("Use a regular .charmignore file.")
+    with ignore_file.open(encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                user_ignores.add(line.rstrip("/"))
+    console.print(f"[dim]Loaded .charmignore: {len(user_ignores)} rules[/dim]")
     return user_ignores
 
 
@@ -175,6 +178,9 @@ def push_command(
         raise typer.Exit(code=1)
 
     yaml_file = project_path / "charm.yaml"
+    if yaml_file.is_symlink():
+        console.print("[bold red]Error:[/bold red] Use a regular charm.yaml file.")
+        raise typer.Exit(code=1)
     if not yaml_file.exists():
         console.print(f"[bold red]Error:[/bold red] charm.yaml not found in {project_path}")
         raise typer.Exit(code=1)
@@ -216,7 +222,11 @@ def push_command(
     }
 
     with console.status("[bold green]Bundling source code & assets...[/bold green]"):
-        bundle_bytes = create_bundle(project_path)
+        try:
+            bundle_bytes = create_bundle(project_path)
+        except (OSError, ValueError, tarfile.TarError) as e:
+            console.print("[bold red]Cannot package project.[/bold red] Check .charmignore (UTF-8) and file access.")
+            raise typer.Exit(code=1) from e
         bundle_size_mb = len(bundle_bytes) / (1024 * 1024)
 
     if dry_run:

@@ -37,6 +37,8 @@ build
 
 The preview SDK reads `.charmignore` before packaging and leaves both `.charmignore` and `.gitignore` out of the archive. Git exclusions alone do not exclude files from a Charm upload.
 
+Use a regular UTF-8 file. If the exclusion file is unreadable, fix it before retrying. The preview CLI stops packaging in that case.
+
 Rules match individual file and directory names throughout the project. Use a bare directory name for compatibility across CLI versions. Git negation rules and path-specific patterns are unsupported. Keep private files outside the project.
 
 After signing in, preview the metadata and bundle size.

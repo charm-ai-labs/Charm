@@ -92,3 +92,36 @@ def test_internal_mdx_page_links_resolve():
             target = link.split("#", 1)[0].split("?", 1)[0]
             path = docs / target[1:] if target.startswith("/") else page.parent / target
             assert path.exists() or Path(f"{path}.mdx").is_file(), (page, link)
+
+
+def test_init_checks_all_destinations_before_writing(tmp_path):
+    files = [{"path": "charm.yaml", "content": init.OFFLINE_MANIFEST}]
+    for bad in ("../other", "C:/other", "charm.yaml", str(tmp_path / "absolute")):
+        templates = [{"id": "python", "files": [*files, {"path": bad, "content": ""}]}]
+        with pytest.raises(ValueError):
+            init.create_project_from_template(tmp_path, "python", templates)
+        assert not list(tmp_path.iterdir())
+
+
+def test_init_failure_preserves_existing_directory(tmp_path, monkeypatch):
+    import typer
+
+    def interrupted(*args, **kwargs):
+        (tmp_path / "unrelated.txt").write_text("keep")
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(init, "create_project_from_template", interrupted)
+    with pytest.raises(typer.Exit):
+        init.create_project(tmp_path, "python", [{"id": "python"}])
+    assert (tmp_path / "unrelated.txt").read_text() == "keep"
+
+
+def test_packaging_requires_readable_exclusions(tmp_path):
+    policy = tmp_path / ".charmignore"
+    policy.write_bytes(b"\xff")
+    with pytest.raises(UnicodeDecodeError):
+        push.create_bundle(tmp_path)
+    policy.write_text("omit.txt", encoding="utf-8-sig")
+    (tmp_path / "omit.txt").write_text("fixture")
+    with tarfile.open(fileobj=BytesIO(push.create_bundle(tmp_path))) as archive:
+        assert "omit.txt" not in archive.getnames()

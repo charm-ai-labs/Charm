@@ -53,6 +53,8 @@ my-agent/
     └── main.py
 ```
 
+Use project-relative filenames. The preview checks template destinations before writing. If a write fails, inspect the directory and keep any files you need before retrying in an empty directory.
+
 Review the generated code before validation, which can import the entry point. Offline mode only supplies the Python starter. For that starter, run the following commands.
 
 ```bash

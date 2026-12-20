@@ -1,7 +1,6 @@
 import json
-import shutil
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, List, Optional
 
 import typer
@@ -151,16 +150,32 @@ def run_interactive(project_path: Path, templates: List[Dict[str, Any]]):
 
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        if project_path.exists():
-            shutil.rmtree(project_path)
         raise typer.Exit(1) from e
+
+
+def _destination(project_path: Path, name: str) -> Path:
+    """Only create new files inside the requested project on any platform."""
+    relative = Path(name)
+    if (
+        not relative.parts or relative.is_absolute() or PureWindowsPath(name).drive
+        or ".." in relative.parts or "\\" in name or ":" in name
+    ):
+        raise ValueError("Expected a relative project filename.")
+    path = project_path / relative
+    if not path.resolve().is_relative_to(project_path.resolve()):
+        raise ValueError("Template path leaves the project.")
+    return path
 
 
 def create_single_file(project_path: Path, create: str, templates: List[Dict[str, Any]]):
     if not project_path.exists():
         project_path.mkdir(parents=True)
 
-    target_file = project_path / create
+    try:
+        target_file = _destination(project_path, create)
+    except (OSError, ValueError) as e:
+        console.print(f"[bold red]Invalid project filename:[/bold red] {e}")
+        raise typer.Exit(1) from e
     if target_file.exists():
         console.print(f"[bold red]Error:[/bold red] File '{target_file}' already exists.")
         raise typer.Exit(1)
@@ -173,7 +188,8 @@ def create_single_file(project_path: Path, create: str, templates: List[Dict[str
             console.print("[bold red]Error:[/bold red] Template does not contain charm.yaml")
             raise typer.Exit(1)
             
-        target_file.write_text(file_tpl["content"], encoding="utf-8")
+        with target_file.open("x", encoding="utf-8") as output:
+            output.write(file_tpl["content"])
         console.print(f"[bold green]✔ Created file: {target_file}[/bold green]")
     except Exception as e:
         console.print(f"[bold red]Error creating file:[/bold red] {e}")
@@ -201,8 +217,6 @@ def create_project(project_path: Path, template: str, templates: List[Dict[str, 
         console.print("\nNext step:\n  [cyan]cd[/cyan] " + str(project_path) + "\n  [cyan]charm validate .[/cyan]\n  [cyan]charm push . --dry-run[/cyan] (after login)")
     except Exception as e:
         console.print(f"[bold red]Error loading template:[/bold red] {e}")
-        if project_path.exists():
-            shutil.rmtree(project_path)
         raise typer.Exit(1) from e
 
 
@@ -217,8 +231,11 @@ def create_project_from_template(
     if not tpl_data:
         raise Exception(f"Template '{template}' not found in manifest.")
         
+    pending: Dict[Path, str] = {}
     for file_obj in tpl_data.get("files", []):
-        file_path = project_path / file_obj["path"]
+        file_path = _destination(project_path, file_obj["path"])
+        if file_path in pending or file_path.exists() or file_path.is_symlink():
+            raise ValueError("Template file already exists or is duplicated.")
         content = file_obj["content"]
         
         # Customize charm.yaml if name/desc provided
@@ -240,8 +257,13 @@ def create_project_from_template(
                 newline = "\n" if content[start:end].endswith("\n") else ""
                 content = content[:start] + json.dumps(value, ensure_ascii=False) + newline + content[end:]
 
+        pending[file_path] = content
+
+    # Never recursively remove a user-selected directory on a partial write.
+    for file_path, content in pending.items():
         file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_text(content, encoding="utf-8")
+        with file_path.open("x", encoding="utf-8") as output:
+            output.write(content)
         
     console.print(f"[bold green]✔ Created {tpl_data.get('id', 'Agent')} project: {project_path.name}[/bold green]")
     post_msg = tpl_data.get("post_init_message", "")

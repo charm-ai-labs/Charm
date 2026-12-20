@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep files on failed scaffolding and check template destinations before writing. Use regular manifest and ignore files. An unreadable `.charmignore` now stops packaging.
+
 - Align the release tutorials, manifest examples and template guide with draft uploads and hosted runtime checks. Fix offline Python scaffolding and preserve nested YAML fields during interactive setup. Stop if the Agent ID cannot be saved. Bundles now exclude `.env.*`, `credentials.json`, `.charmignore` and `.gitignore` by default and honor trailing slashes on directory exclusions.
 
 - Align editor completion for release notes and persistent data contracts with the SDK. Document ended rollouts, withdrawal recovery and the difference between a switch and a successful first run.
