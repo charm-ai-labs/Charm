@@ -41,4 +41,10 @@ Open the Agent and select **Versions & updates** beside its version number. Turn
 - **Refresh status** reads the installation again if the page could not load it.
 - **Review and retry** checks the latest state first. If the update already succeeded, no second change is needed. Otherwise, check **What changes** and confirm the named action, such as **Update** or **Roll Back**. A different target or an active operation can block the retry.
 - If the workspace needs recovery, the outcome is uncertain. Stop retrying and contact support with the Agent, versions, approximate time and conversation identifier. Keep passwords, tokens and private messages out of your report.
-- If the publisher withdrew the version, new executions of that version are blocked. Select an eligible replacement. Start a new conversation if the original conversation is pinned to a withdrawn release.
+- If the publisher withdrew the version, new executions of that version are blocked. Select an eligible replacement. For ordinary Agents, start a new conversation after switching. For OpenClaw, keep the original conversation open and check **Version History** for **Restore backup**. A different conversation cannot recover that workspace.
+
+## After a change
+
+For an ordinary update, Charm checks the package and execution environment before switching. It does not spend credits to try a task. If the first real run fails, review the error and retry or choose another version. A run failure alone does not restore files or change your version.
+
+New installations require a verified build. An older installation can continue on its original build while it remains eligible. Ask the publisher for a new release when the original package cannot be verified.

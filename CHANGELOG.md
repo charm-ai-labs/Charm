@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align editor completion for release notes and persistent data contracts with the SDK. Document ended rollouts, withdrawal recovery and the difference between a switch and a successful first run.
+
 - Document the Store preview’s single installed version in the Agent header, version confirmation buttons and when automatic updates take effect.
 
 - Accept optional top-level `release_notes` in `charm.yaml`. The CLI flag overrides it for a single upload. Existing manifests need no changes.

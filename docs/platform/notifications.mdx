@@ -64,3 +64,7 @@ Fetch `GET /v1/notifications/key` for the public Web Push application key and av
 A successful registration returns a `subscription_id`. Store this receipt for the current account instead of persisting the native device token. A native client that has restarted can revoke that registration with `POST /v1/notifications/device/revoke` and `{"subscription_id":"<receipt>"}`. The endpoint only affects native registrations owned by the authenticated account. Renew the channel at startup and after it changes. If the provider is missing from `native` or registration returns HTTP 503, keep local notifications available while the app runs.
 
 Delivery is best effort. The service checks for unread replies before dispatch. A delayed alert may arrive after a read. Always refresh the inbox when opening a notification.
+
+## When clients update at different times
+
+Reload older browser tabs or update the desktop app if the inbox asks you to refresh. Open the reply again. A conversation identifier alone cannot acknowledge unseen replies. On the next inbox sync, Charm checks for recently interrupted deliveries. A push can still be lost if a device handoff was interrupted. The inbox remains the source of unread status.

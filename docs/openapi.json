@@ -311,6 +311,51 @@
         }
       }
     },
+    "/v1/releases/check": {
+      "post": {
+        "tags": [
+          "Versions"
+        ],
+        "summary": "Check Release",
+        "description": "Check the selected bundle and runtime without starting a user task. A stale or invalid release returns 409.",
+        "operationId": "check_release_v1_releases_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
     "/v1/upgrade": {
       "post": {
         "tags": [
@@ -1940,7 +1985,7 @@
           "Notifications"
         ],
         "summary": "List Notifications",
-        "description": "Get unread_count and notifications grouped by thread. Set limit from 1 to 100.",
+        "description": "Use receipts=2 with visible reply IDs or a snapshot. Get unread_count and notifications grouped by thread. Set limit from 1 to 100.",
         "operationId": "list_notifications_v1_notifications_get",
         "security": [
           {
@@ -1956,6 +2001,16 @@
               "type": "integer",
               "default": 30,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "receipts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Receipts"
             }
           }
         ],
@@ -1989,6 +2044,51 @@
         "summary": "Mark As Read",
         "description": "Acknowledge visible run_ids or dismiss a thread snapshot. Refresh after HTTP 409.",
         "operationId": "mark_as_read_v1_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationRead"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/read/v2": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark As Read",
+        "description": "Acknowledge visible run_ids or dismiss a thread snapshot. Refresh after HTTP 409.",
+        "operationId": "mark_as_read_v1_notifications_read_v2_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2764,6 +2864,33 @@
         },
         "type": "object",
         "title": "AgentUpdate"
+      },
+      "CheckRequest": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "version",
+          "revision"
+        ],
+        "title": "CheckRequest"
       },
       "CompleteRunRequest": {
         "properties": {

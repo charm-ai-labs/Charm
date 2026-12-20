@@ -84,3 +84,11 @@ Uploads accept optional plain-text `release_notes` alongside `metadata` in JSON 
 For a state change, send the latest Studio row’s `state` as `expectedState` and its `percent` as `expectedPercent`, including zero. Keep these separate from the requested `percent`. A stale state or percentage returns HTTP 409. Refresh the row and ask for confirmation again. Expansion must increase exposure. Resuming a paused rollout can keep its previous percentage.
 
 Use the Studio row’s `newer`, `verifiedBundle`, compatibility and state to decide which controls to show. An unlisted Agent can be relisted when its stable row reports `canRelist: true`. Recheck requirements at submission time. An unlisted Agent cannot run a private trial until listed.
+
+## Verify a change
+
+The Store checks ordinary switches through the authenticated Runner endpoint POST /v1/releases/check using agent_id, version and revision. A ready result covers artifact and runtime checks. It grants no execution permission. Refresh the plan after a conflict. The health field is pending until a matching run finishes with success or failed. Earlier chats and cancelled runs do not establish success.
+
+For managed OpenClaw, require a matching restoreVersion and backup timestamp before offering a downgrade. Call the rollback endpoint even when the earlier version equals target. An empty threadVersion blocks execution, but a verified restore in the same workspace remains possible. Never submit a lower target as an upgrade.
+
+Clients reading notifications can request GET /v1/notifications?receipts=2 and post visible run_ids or the exact snapshot to /v1/notifications/read/v2. Keep unread state on conflict or a missing endpoint. Reload instead of retrying with only a thread identifier.

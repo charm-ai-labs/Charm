@@ -29,7 +29,7 @@ Check [CLI support](/cli/push) first. Use `charm push --draft --release-notes "D
 
 Each account stays in the same group as exposure increases. Pause stops new offers. Withdrawal blocks new executions, including Resume. Neither operation reverses an installed update or interrupts an active task. Promote a known working release separately when needed.
 
-Automatic updates require an idle installation with automatic updates enabled, a verified ordinary target registered later and a higher three-part numeric version in the same major series. They can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
+Automatic updates require an idle installation with automatic updates enabled, a verified ordinary target with a higher three-part numeric version in the same major series. They can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
 
 ## Persistent workspaces
 
@@ -68,3 +68,9 @@ Hermes uses the persistent `.hermes` directory. The release probe compares state
 - Avoid changing input schemas without migration notes.
 - Keep changelog entries user-facing.
 - Use Git tags for important releases.
+
+## Compatibility with previous installations
+
+Keep the same nonempty data_schema value only when both versions can safely open the same workspace. OpenClaw also accepts two legacy manifests with no schema declaration. Introducing, removing or changing that value blocks an in-place transition. Plan a separate migration and recovery test first.
+
+Keep an independent record of each original bundle digest. A current storage download alone cannot authenticate a historical release. Without that evidence, publish a new build for new installations.
