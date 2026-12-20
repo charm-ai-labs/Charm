@@ -39,9 +39,9 @@ A registered push-enabled build can request an updated count from the OS after y
 Use the signed-in user's access token as a bearer token on each Runner request. Keep device subscriptions private. Never put bearer tokens in notification links or log device endpoints.
 
 1. Keep the conversation ID and the run ID from the `run_started` event. On reconnect, inspect `GET /v1/threads/{thread_id}/runs` or `GET /v1/runs/{run_id}`. Fetch the saved reply and merge by run ID. Do not replay the execution request.
-2. Use `GET /v1/notifications/count` for the badge or `GET /v1/notifications?limit=30` for the inbox. The limit accepts 1 to 100 conversations. The response contains `unread_count` and `notifications`. Each row includes `agent_slug`, `agent_id`, `thread_id`, the most recent unread `run_id` when available, `kind`, `updated_at` and `unread_count`.
+2. Use `GET /v1/notifications/count` for the badge or `GET /v1/notifications?limit=30&receipts=2` for the inbox. The limit accepts 1 to 100 conversations. The response contains `unread_count` and `notifications`. Each row includes `agent_slug`, `agent_id`, `thread_id`, the most recent unread `run_id` when available, `kind`, `updated_at` and `unread_count`.
 3. Open the exact conversation for the current account. Verify the Agent and thread before rendering. Treat the link as navigation only. Wait for the saved reply to be visible before acknowledging it.
-4. Send `POST /v1/notifications/read` with one of the following bodies. Use actual UUIDs and preserve the exact timestamp returned by the inbox.
+4. Send `POST /v1/notifications/read/v2` with one of the following bodies. Use actual UUIDs and preserve the exact timestamp returned by the inbox.
 
 For one or more visible replies in the same thread, send
 

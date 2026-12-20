@@ -34,7 +34,7 @@ For execution, check `recovery` first. An empty string in `threadVersion` blocks
 
 Treat `revoked` as an execution block. Use `unavailableReason` for the installation and `threadReason` for the pinned conversation. Only `withdrawn` means the publisher withdrew the build. Other reasons include `pending`, `unpublished`, `testing_ended`, `unsupported` and `missing`. If a reason is absent or unknown, respect the block and show a generic unavailable message. Never choose a lower version automatically.
 
-The public Runner endpoint `GET /v1/versions/{agent_id}` only lists public stable releases. It cannot tell you which build an account may use.
+The public Runner endpoint `GET /v1/versions/{agent_id}` lists only public stable releases with a bundle digest and eligible compatibility status. It cannot tell you which build an account may use.
 
 ## 2. Choose one change
 
@@ -52,7 +52,7 @@ For an installed ordinary Agent, show the changes and ask for confirmation befor
 
 For preference changes use `action: "preferences"`, the Agent ID, the current revision and a boolean `auto` or `beta`. To list installations use `{"action":"library","agent":""}`. Refresh the plan after a reversion to display the updated automatic update preference.
 
-For managed changes use Runner `POST /v1/upgrade` for the offered target or `POST /v1/rollback` for the eligible previous version. Obtain explicit approval for each change. For serverless OpenClaw use the original conversation UUID. A restore also requires the matching verified backup. Read the [restore limits](/guides/rollback) first.
+For managed changes use Runner `POST /v1/upgrade` for a newer offered target or `POST /v1/rollback` for the eligible previous version. Obtain explicit approval for each change. For serverless OpenClaw use the original conversation UUID. A restore also requires the matching verified backup. Read the [restore limits](/guides/rollback) first.
 
 ```json
 {
@@ -87,7 +87,7 @@ Use the Studio row’s `newer`, `verifiedBundle`, compatibility and state to dec
 
 ## Verify a change
 
-The Store checks ordinary switches through the authenticated Runner endpoint POST /v1/releases/check using agent_id, version and revision. A ready result covers artifact and runtime checks. It grants no execution permission. Refresh the plan after a conflict. The health field is pending until a matching run finishes with success or failed. Earlier chats and cancelled runs do not establish success.
+The Store checks ordinary switches through the authenticated Runner endpoint POST /v1/releases/check using agent_id, version and revision. A ready result covers artifact and runtime checks. It grants no execution permission. Refresh the plan after a conflict. The health field stays pending until a matching run finishes and records success or failed. It describes the first terminal result after the change, even if a later retry succeeds. Earlier chats and cancelled runs do not establish success.
 
 For managed OpenClaw, require a matching restoreVersion and backup timestamp before offering a downgrade. Call the rollback endpoint even when the earlier version equals target. An empty threadVersion blocks execution, but a verified restore in the same workspace remains possible. Never submit a lower target as an upgrade.
 
