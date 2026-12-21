@@ -536,6 +536,20 @@
           "title": "Lifecycle",
           "type": "string"
         },
+        "managed_model": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact Runner model alias for an approved shadow pilot.",
+          "title": "Managed Model"
+        },
         "memory": {
           "$ref": "#/$defs/MemoryConfig",
           "description": "Configuration for persistent memory and state storage."

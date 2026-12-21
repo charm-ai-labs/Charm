@@ -848,7 +848,11 @@ class FlyIoBackend(ExecutionBackend):
                     return
                 persisted = machine["config"].get("env") or {}
                 legacy_credentials = len(machine_env(persisted)) != len(persisted)
-                outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script()
+                desired = config.env_vars.get("CHARM_INTERNAL_SECRET")
+                current = persisted.get("RUNNER_DAEMON_SECRET") or persisted.get("CHARM_INTERNAL_SECRET")
+                outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script() or bool(
+                    desired and (current != desired or persisted.get("CHARM_INTERNAL_SECRET", desired) != desired)
+                )
 
             needs_handler_refresh = bool(
                 legacy_credentials
@@ -1100,11 +1104,11 @@ class FlyIoBackend(ExecutionBackend):
         forward_env = {
             k: v
             for k, v in config.env_vars.items()
-            if k.startswith("OPENROUTER_")
+            if k not in {"CHARM_INTERNAL_SECRET", "CHARM_DAEMON_ROOT"} and (k.startswith("OPENROUTER_")
             or k.startswith("ANTHROPIC_")
             or k.startswith("OPENAI_")
             or k.startswith("CHARM_")
-            or k.endswith("_ACCESS_TOKEN")
+            or k.endswith("_ACCESS_TOKEN"))
         }
 
         payload = {

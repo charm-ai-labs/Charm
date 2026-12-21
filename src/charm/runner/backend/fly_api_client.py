@@ -158,6 +158,8 @@ class FlyApiClient:
 
         merged_env = machine_env(current_config.get("env") or {})
         merged_env.update(machine_env(env_vars))
+        if merged_env.get("RUNNER_DAEMON_SECRET"):
+            merged_env.pop("CHARM_INTERNAL_SECRET", None)
         merged_env["CHARM_DAEMON_MODE"] = "true"
         merged_env["CHARM_BOOTSTRAP_SCRIPT"] = bootstrap_script
 

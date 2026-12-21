@@ -188,6 +188,19 @@ class RuntimeCapabilities(BaseModel):
 
 class RuntimeConfig(BaseModel):
     adapter: RuntimeAdapter
+    managed_model: Optional[str] = Field(
+        None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$",
+        description="Exact Runner model alias for an approved shadow pilot.",
+    )
+
+    @model_validator(mode="after")
+    def validate_managed_model(self):
+        if self.managed_model is not None and (
+            self.lifecycle == "daemon" or self.adapter.type in ("openclaw", "hermes")
+            or self.adapter.environment_variables.models
+        ):
+            raise ValueError("The model pilot requires a short-lived runtime without personal model keys")
+        return self
 
     # List of Skills to mount (For OpenClaw/MCP)
     skills: List[SkillConfig] = Field(

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional `runtime.managed_model` and a single-attempt client for approved test runs. The candidate Runner stops injecting shared provider credentials. Existing agents that relied on implicit keys need an explicit supported credential or a newly approved version before rollout.
+
 - Keep files on failed scaffolding and check template destinations before writing. Use regular manifest and ignore files. An unreadable `.charmignore` now stops packaging.
 
 - Align the release tutorials, manifest examples and template guide with draft uploads and hosted runtime checks. Fix offline Python scaffolding and preserve nested YAML fields during interactive setup. Stop if the Agent ID cannot be saved. Bundles now exclude `.env.*`, `credentials.json`, `.charmignore` and `.gitignore` by default and honor trailing slashes on directory exclusions.

@@ -26,6 +26,11 @@ def test_tokens_are_per_job_and_removed_from_existing_machine_configs():
         api.get_machine = AsyncMock(return_value={"config": legacy})
         assert await api.update_machine_bootstrap(session, "machine", {}, "bootstrap")
         assert session.post.call_args.kwargs["json"]["config"]["env"] == persistent
+        config.env_vars["CHARM_INTERNAL_SECRET"] = "per-workspace"
+        legacy["env"]["CHARM_INTERNAL_SECRET"] = "obsolete"
+        assert await api.update_machine_bootstrap(session, "machine", {"RUNNER_DAEMON_SECRET":"per-workspace"}, "bootstrap")
+        rotated = session.post.call_args.kwargs["json"]["config"]["env"]
+        assert "CHARM_INTERNAL_SECRET" not in rotated and rotated["RUNNER_DAEMON_SECRET"] == "per-workspace"
         async def events():
             yield b'data: {"type":"final"}\n\n'
         response.content.iter_any = MagicMock(side_effect=events)
@@ -39,6 +44,7 @@ def test_tokens_are_per_job_and_removed_from_existing_machine_configs():
             assert len(events_seen) == 1 and '"final"' in events_seen[0]
             env = session.post.call_args.kwargs["json"]["env"]
             assert env.get("SLACK_ACCESS_TOKEN") == token
+            assert "CHARM_INTERNAL_SECRET" not in env
             assert "NANGO_SECRET_KEY" not in env
             assert env["CHARM_NANGO_SESSION_TOKEN"] == "run-session"
             assert "NANGO_API_KEY" not in env
