@@ -1,41 +1,24 @@
 ---
 title: Earn As You Go
-summary: Earn revenue when users run your agent
+summary: Understand usage previews, creator earnings, and settlement status.
 ---
 
-**Earn As You Go** is Charm's dynamic, usage-based creator revenue model. Instead of relying solely on upfront purchases or subscriptions, creators can earn a continuous share of the platform's revenue simply by driving high-quality engagement and usage of their agents.
+Usage-based revenue sharing is on hold. Preview activity cannot generate a payout. There is no automatic monthly transfer or guaranteed share for preview usage.
 
-## How the Profit Share Works
+## What Studio shows
 
-Charm operates a sophisticated revenue-sharing algorithm designed to reward creators who build valuable, highly engaging agents. The distribution is influenced by :
+Open **Creator Studio → Usage** to inspect runs and, when enabled, the model usage preview. Choose **Earnings** to review recorded revenue events. Wallet balances cover the creator account across agents. An event for one agent is only part of that account.
 
-1. Platform Revenue & Profitability
-2. User Tier Weighting
-3. Usage & Engagement Metrics
+- **Pending** means a revenue event awaits review.
+- **Settled** means the event has cleared settlement.
+- **Paid** indicates a recorded payout. Check the connected payout account for the transfer.
 
-## Anti-Fraud & Settlement
+Use the event status when reviewing a sale or subscription. A pending amount can change after a refund or adjustment. Completing Stripe Connect onboarding alone does not schedule a transfer.
 
-To ensure a fair and sustainable creator ecosystem, all generated revenue events pass through an automated audit period before settlement. 
+## What counts as usage
 
-*   **Organic Engagement:** Revenue sharing requires organic, legitimate usage. Self-dealing (running your own agents to inflate metrics) is strictly prohibited and will not generate revenue.
-*   **Velocity Anomalies:** Our systems automatically monitor for unnatural engagement patterns or inorganic traffic spikes. Activity flagged as anomalous is excluded from the final payout calculation.
+The preview calculates credits from the approved rates at request time. Input, cached input and output are shown separately. Reasoning tokens are included in output. Pending calls and released holds do not count toward net credits. A refund reverses the original preview charge.
 
-Revenue events remain in a `pending` state until the monthly audit cycle concludes. Once cleared, they transition to `settled`.
+Provider incentives can reduce Charm's supplier costs. They do not change the quoted credit rate. A model estimate, tool request or infrastructure cost does not establish creator earnings. Avoid counting the same usage again in legacy reports.
 
-## Tracking Your Earnings
-
-You can monitor your estimated "Earn As You Go" trajectory directly in the **Creator Studio**. 
-
-*   **Pending Balance**: Shows estimated revenue that has been attributed to your agent's engagement but has not yet completed the monthly settlement and audit process.
-*   **Available Balance**: Settled, audited funds ready for transfer.
-
-### Payouts
-Payouts are processed on a standardized monthly schedule. Creators who have completed their onboarding and met the dynamic payout thresholds will receive automated transfers directly to their connected accounts.
-
-## Getting Started
-
-To prepare your agent for monetization:
-
-1. Ensure your agent is published and accessible in the Charm Store.
-2. Complete your Stripe Connect onboarding via the Creator Studio.
-3. Focus on building high-value agents that drive deep, continuous engagement from premium users.
+See [Model and tool access](/platform/keys) for the preview limits and [Billing and payouts](/platform/platform) for the distinction between a purchase and model usage.

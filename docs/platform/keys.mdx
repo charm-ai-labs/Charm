@@ -68,6 +68,12 @@ Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and 
 
 The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
 
+## Reading a usage preview
+
+Expand **Usage details** to see the rate revision and USD per million tokens. Count uncached input, cached input and output once each. For example, at illustrative rates of $0.15 for input and $0.60 for output, 12 uncached input tokens and 2 output tokens cost $0.000003, or 0.003 preview credits. The preview uses 1,000 credits per USD. Rates can vary by model and revision.
+
+Supplier discounts do not change the rate for a completed request. Legacy usage estimates, a preview credit and a wallet payment are separate records. Only a confirmed, delivered call counts toward net preview credits. A released or expired hold is excluded. A refund reverses the preview charge. Tool execution can incur a separate provider cost.
+
 ## Migration
 
 Agents relying on automatic shared keys need explicit access before moving to the candidate Runner. Keep installed versions pinned while testing. Change the manifest in a new version, include the access change in release notes and review it before switching. The pilot does not substitute another model when the requested one is unavailable.
