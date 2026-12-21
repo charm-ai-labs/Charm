@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support streaming, function declarations and reasoning effort on approved managed test routes. An incomplete stream raises an error without retrying.
+
 - Add optional `runtime.managed_model` and a single-attempt client for approved test runs. The candidate Runner stops injecting shared provider credentials. Existing agents that relied on implicit keys need an explicit supported credential or a newly approved version before rollout.
 
 - Keep files on failed scaffolding and check template destinations before writing. Use regular manifest and ignore files. An unreadable `.charmignore` now stops packaging.

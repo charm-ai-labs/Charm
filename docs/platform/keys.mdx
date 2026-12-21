@@ -47,6 +47,25 @@ result = complete(
 print(result["choices"][0]["message"]["content"])
 ```
 
+### Streaming and optional capabilities
+
+Only approved routes can use streaming, reasoning or function calls. Each call uses one operation ID. Consume all events, including the final usage event. An interrupted response can contain partial text. Check its status before starting another call.
+
+```python
+from uuid import uuid4
+from charm.managed import stream
+
+for chunk in stream(
+    [{"role": "user", "content": "Reply with one short greeting."}],
+    operation=uuid4(),
+    max_tokens=64,
+):
+    for choice in chunk["choices"]:
+        print(choice["delta"].get("content") or "", end="")
+```
+
+Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and `tools` (function definitions only). For reasoning calls the limit includes reasoning tokens. Review function arguments and permissions in your application before executing a tool. Declaring a function does not authorize any external action.
+
 The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
 
 ## Migration
