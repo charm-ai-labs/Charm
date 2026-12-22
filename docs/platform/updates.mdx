@@ -38,6 +38,8 @@ Open the Agent and select **Versions & updates** beside its version number. Turn
 
 ## If an update fails
 
+- **Daemon workspace needs reconciliation** means Charm could not confirm the machine, account, Agent and storage belong together. Stop retrying and contact support. Avoid deleting or recreating the workspace. Support must verify the original data and its backup before reconnecting it.
+
 - A version that needs personal API keys may remain in history without an install button. Choose a compatible release or run trusted code locally. Web and mini chat do not reuse keys from browser storage.
 - **Refresh status** reads the installation again if the page could not load it.
 - **Review and retry** checks the latest state first. If the update already succeeded, no second change is needed. Otherwise, check **What changes** and confirm the named action, such as **Update** or **Roll Back**. A different target or an active operation can block the retry.
