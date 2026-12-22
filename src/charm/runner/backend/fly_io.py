@@ -8,6 +8,7 @@ from typing import AsyncGenerator, Optional, Tuple
 
 import aiohttp
 
+from ...contracts.uac import DEFAULT_OPENCLAW_MODEL
 from ...runner.protocol import sse_pack
 from .base import ExecutionBackend, RunConfig
 from .fly_api_client import FlyApiClient, machine_env
@@ -421,7 +422,7 @@ class FlyIoBackend(ExecutionBackend):
                     # CHARM_LLM_PROXY_BASE and CHARM_LLM_PROXY_KEY are forwarded in xenv.
                     proxy_base=env.get("CHARM_LLM_PROXY_BASE","").strip()
                     proxy_key=env.get("CHARM_LLM_PROXY_KEY","").strip()
-                    model_id=env.get("CHARM_LLM_MODEL","gpt-4o").strip()
+                    model_id=env.get("CHARM_LLM_MODEL","").strip() or "__DEFAULT_OPENCLAW_MODEL__"
                     if proxy_base and proxy_key:
                         import pathlib
                         oc_home=os.path.join(os.path.expanduser("~"),".openclaw")
@@ -480,7 +481,7 @@ class FlyIoBackend(ExecutionBackend):
 
         from pathlib import Path
         helper = Path(__file__).parent.parent / "workspace_backup.py"
-        daemon_server_py = helper.read_text() + "\n" + daemon_server_py
+        daemon_server_py = helper.read_text() + "\n" + daemon_server_py.replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
         library, startup = daemon_server_py.split('print("[Charm Daemon] Listening', 1)
         packed = base64.b64encode(gzip.compress(library.encode(), mtime=0)).decode()
         daemon_server_py = f'import base64,gzip;exec(gzip.decompress(base64.b64decode("{packed}")))'

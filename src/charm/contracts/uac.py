@@ -80,6 +80,9 @@ class SkillConfig(BaseModel):
 # -----------------------------------------------------------------------------
 # [NEW] OpenClaw Specific Configuration
 # -----------------------------------------------------------------------------
+DEFAULT_OPENCLAW_MODEL = "gpt-4o"
+
+
 class OpenClawConfig(BaseModel):
     """
     Configuration specific to the OpenClaw runtime engine.
@@ -90,7 +93,7 @@ class OpenClawConfig(BaseModel):
         description="The core personality or instruction set for the agent (writes to IDENTITY.md).",
     )
     model: str = Field(
-        "gpt-4o", description="The LLM model ID to use (e.g. gpt-4o, claude-3-5-sonnet)."
+        DEFAULT_OPENCLAW_MODEL, description="The LLM model ID to use with the configured provider."
     )
     temperature: float = Field(0.0, description="LLM sampling temperature.")
 

@@ -1,9 +1,13 @@
 # Scoped interactive chat
 
 This is the migration of the MIT-licensed Interactive Chat Agent by John. It
-retains multi-turn history and the managed LLM proxy, and replaces raw Google
+retains multi-turn history, disables automatic model retries and replaces raw Google
 token access with one declared `google__get-userinfo` operation. It requests
 basic identity/profile scopes, not Gmail access.
+
+For local testing, supply `OPENAI_API_KEY` through your environment and confirm
+that your provider offers `gpt-4o-mini`. Never include a key in the bundle.
+Model access on hosted deployments requires separate approval.
 
 Use an SDK/platform containing Google Connector 1.0.1. Provider credentials stay
 in Nango; the Agent receives only its short-lived run-bound MCP session. No

@@ -1,10 +1,10 @@
 version: "0.4.3"
 release_notes: |-
-  Adds multi-turn chat with optional Google profile lookup.
+  Uses a single model attempt per chat turn with optional Google profile lookup.
   Approve the profile tool before using your connected account.
 persona:
   name: Interactive Chat Agent
-  version: "0.2.53"
+  version: "0.2.54"
   description: Multi-turn chat with optional account context through a scoped Google tool.
   authors: [John]
   license: MIT

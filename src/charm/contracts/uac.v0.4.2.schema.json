@@ -212,7 +212,7 @@
         },
         "model": {
           "default": "gpt-4o",
-          "description": "The LLM model ID to use (e.g. gpt-4o, claude-3-5-sonnet).",
+          "description": "The LLM model ID to use with the configured provider.",
           "title": "Model",
           "type": "string"
         },
