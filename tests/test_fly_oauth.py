@@ -22,7 +22,8 @@ def test_tokens_are_per_job_and_removed_from_existing_machine_configs():
         assert "SLACK_ACCESS_TOKEN" not in persistent and "NANGO_SECRET_KEY" not in persistent
         assert "CHARM_NANGO_SESSION_TOKEN" not in persistent and "CHARM_NANGO_MCP_URL" not in persistent
         assert "NANGO_API_KEY" not in persistent
-        legacy = {"env": config.env_vars.copy(), "image": "image"}
+        assert persistent["CHARM_AGENT_ID"] == config.agent_id
+        legacy = {"env": {**config.env_vars, "CHARM_AGENT_ID": config.agent_id}, "image": "image"}
         api.get_machine = AsyncMock(return_value={"config": legacy})
         assert await api.update_machine_bootstrap(session, "machine", {}, "bootstrap")
         assert session.post.call_args.kwargs["json"]["config"]["env"] == persistent

@@ -209,6 +209,8 @@ class FlyApiClient:
                 "image": config.image or "ucmind/runner-base:latest",
                 "env": {
                         **machine_env(config.env_vars),
+                        "CHARM_USER_ID": user_id,
+                        "CHARM_AGENT_ID": config.agent_id,
                         "CHARM_DAEMON_MODE": "true",
                         "CHARM_BOOTSTRAP_SCRIPT": bootstrap_script,
                     },
