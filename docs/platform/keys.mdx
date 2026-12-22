@@ -17,7 +17,9 @@ runtime:
       tools: [SERPER_API_KEY]
 ```
 
-This fragment belongs in an existing manifest. It describes personal credentials. A recognized name can pass a compatibility check without granting access to a paid service. Unsupported tool keys can hold publication for review. Use [scoped connectors](/platform/oauth) when available.
+Use this fragment for trusted local runs. The Web and mini chat clients cannot supply personal keys. Previously saved browser values are ignored. Never paste a key into a chat, release note or manifest.
+
+For a project that declares personal keys, use `charm push . --draft` to save a private build. A tool key can trigger a review. Even after review, you need a new version that works without personal keys before testing or distributing it through the Store. Use [scoped connectors](/platform/oauth) where available. Verify the integration locally before removing the old declaration. Existing versions remain in version history.
 
 ## Managed model preview
 

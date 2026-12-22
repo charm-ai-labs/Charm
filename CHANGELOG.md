@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document private draft uploads for projects with personal key declarations and the Store restrictions on publishing, purchase and version changes.
+
 - Keep the existing OpenClaw fallback consistent in the adapter, runtime scripts and schema. New examples pin an explicit model. A model name does not grant hosted access or authorize charges.
 
 - Support streaming, function declarations and reasoning effort on approved managed test routes. An incomplete stream raises an error without retrying.
