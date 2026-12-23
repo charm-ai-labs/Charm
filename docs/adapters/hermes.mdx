@@ -13,6 +13,8 @@ runtime:
     type: "hermes"
     # Entry point can be an AIAgent instance, a class, or a factory function
     entry_point: "src.main:agent"
+    environment_variables:
+      models: [OPENROUTER_API_KEY]
   capabilities:
     manages_own_history: true
 ```
@@ -54,23 +56,19 @@ The adapter bridges Hermes's `AIAgent` class to the Charm Runner:
 | Variable | Description |
 | --- | --- |
 | `OPENROUTER_API_KEY` | Default LLM provider key |
-| `CHARM_HERMES_MODEL` | Override the model (e.g., `anthropic/claude-sonnet-4-20250514`) |
+| `CHARM_HERMES_MODEL` | Override the model (e.g., `anthropic/claude-sonnet-4-6`) |
 | `CHARM_HERMES_BASE_URL` | Override the LLM API endpoint |
 
 ## Runtime Image
 
-For production, use the pre-built Hermes runtime image:
-
-```yaml
-runtime:
-  custom_image: "ghcr.io/charm-ai-labs/charm-runner-hermes:latest"
-```
-
-This image pre-installs Hermes and its system dependencies (git, ripgrep, ffmpeg, sqlite3) on top of the Charm base image.
+On the hosted release preview, the operator must configure an approved Hermes
+runtime pinned by digest. Leave `runtime.custom_image` unset to use that default.
+A moving tag is insufficient. Validate the loaded version, database, memory and
+Skills before promotion. See [Updating Hermes](/templates/hermes#updating-hermes).
 
 ## Operational Notes
 
 - Use `lifecycle: "daemon"` for agents that need persistent memory across sessions.
-- Always set LLM API keys via `charm.yaml` `environment_variables` section, not hardcoded in source.
+- List key names under `runtime.adapter.environment_variables.models`. Keep the values in a secret store.
 - Test with `charm validate` before publishing.
 - The adapter is distributed as a separate pip package (`charm-adapter-hermes`). Install it in your runtime image or let the runner install it from `requirements.txt`.

@@ -5,9 +5,34 @@ summary: Monitor performance, track usage, and manage earnings for your deployed
 
 **Charm Studio** is a comprehensive analytics and observability dashboard designed for Agent developers. It provides deep insights into how your published agents are performing, who is using them, and how much revenue they are generating.
 
-## Core Features
+## Releases and rollout
 
-The Studio is divided into three main sections:
+On the release preview, select your Agent in Studio and open the **Releases** tab next to **Earnings**. Check the stable version and current rollout percentage at the top. Choose a build in **Versions** to review its release notes, compatibility, changes since stable and available actions. Use **Refresh** to check for changes from another session. [Upload a draft](/cli/push) to keep an existing stable release available while you test. A pending review blocks promotion. Keep a public stable version available before testing with other accounts.
+
+### What's new
+
+Choose a **Draft** and select **Add release notes** or **Edit release notes**. Enter up to 4,000 characters of public plain text and choose **Save**. An empty draft is allowed. Mention user-visible changes, new permissions, costs and migration steps. The Store checks those changes separately. Notes cannot grant access or replace user confirmation.
+
+The initial text comes from [the upload](/cli/push). Studio edits only the Store description for this version. They do not rewrite the bundle or the local YAML file. Saving requires the latest draft. If another editor changed it, copy your text, close the editor, refresh and compare before retrying. Notes are locked once the draft leaves Draft, including when testing begins. Publish a new version to correct a released build.
+
+**Unlisted** means users cannot run the Agent yet. You can prepare a release and configure testing before listing it. For an end-to-end trial, use a listed Agent with a working stable version. **Delist** hides the Agent. To list it again, choose **Relist agent** on a verified stable version, or publish a new eligible stable release.
+
+1. Choose **Start testing** for a private trial. Expand **Tester access**, enter the **Tester account ID** and choose **Add tester**. Existing installations must enable **Beta releases** in [Versions & updates](/platform/updates#keep-a-version). **Remove access** blocks further use of private test versions by that tester, including in pinned chats.
+2. Choose **Release beta** to reach opted-in installations beyond the tester list. For a limited public release, choose **Staged rollout** from testing or beta. Studio offers 1%, 5%, 25%, 50% and 75% as applicable. The same account stays in the same group as exposure grows.
+3. Before expanding, review the run success, update success and rollback rates under **Performance**. Check the sample sizes and open **Details & recovery** for the underlying counts and alerts. **Pause rollout** stops new offers. **Resume rollout** continues at the current or a higher percentage. Existing installations keep their selection.
+4. Choose **Publish stable** on a higher numeric version without a prerelease suffix. Confirm the version and public listing. Pause any competing rollout first. Promotion archives the previous stable build. Use **Show past releases** to inspect archived or withdrawn versions. Users with automatic updates off keep their selection. Changes requiring review still need confirmation.
+
+**Withdraw** permanently prevents new executions of the selected release, including Resume. It does not cancel running tasks or restore previous data. Ensure another known good build is eligible and tell affected users how to [choose a replacement](/guides/rollback). Use Pause for a temporary rollout hold.
+
+### Read the metrics
+
+- **Update success** divides completed upgrades by completed plus recorded failed upgrades to that build. This includes manual upgrades with automatic updates paused. Failed upgrades count when a managed operation started and then aborted.
+- **Rollback rate** divides upgrades followed directly by a return to an older build by completed upgrades to that build. New events use numeric release order, even if you created the higher draft first. Historical totals can reflect the former registration order. Turning off automatic updates alone does not count as a return.
+- Both rates start when outcome tracking is enabled. First installs, unstarted requests, ongoing operations and earlier activity without direction data are excluded. A dash means there is no sample. Historical event totals and successful runs have different denominators.
+
+Review first-run results, recovery alerts, authorization failures, restart failures and cost per success as well. Expansion is manual. An uncertain managed operation can pause a rollout. Automatic health monitoring uses the last terminal run per account since the rollout started or was last resumed. Expanding the percentage keeps the same measurement period. At 20 accounts it pauses distribution if failures reach 20% or exceed the stable baseline by at least 10 percentage points. The baseline needs at least 20 accounts and includes stable runs from seven days before that period onward. Resume starts a fresh measurement period. Promotion is still a manual decision.
+
+## Core Features
 
 ### 1. Analytics (Data & Insights)
 This section gives you a bird's-eye view of your agent's performance through high-level metrics and detailed trend charts.
@@ -23,13 +48,19 @@ This section gives you a bird's-eye view of your agent's performance through hig
 ### 2. Usage & Logs
 For granular debugging and auditing, the Usage tab provides paginated, invocation-level logs.
 
-*   **Invocation Details:** See exactly who called your agent, when, and what the outcome was.
-*   **Resource Tracking:** Detailed breakdown of LLM Tokens vs. Tool Tokens used, alongside the specific cost of that single run.
+*   **Invocation Details:** Review the time, version and outcome of a run. Usage logs keep the caller’s email private.
+*   **Resource Tracking:** Review recorded model usage and legacy estimates. Tools can use requests, seconds or other units. The managed preview reports confirmed token counts, pending holds and net preview credits by model and version. These credits do not change payouts.
 *   **Event Timeline:** View the exact sequence of events (status updates, tool calls, etc.) that occurred during the execution.
 
 ### 3. Earnings (Creator Economy)
 If your agent is monetized, the Earnings tab helps you track your financial performance. For more details on how monetization works, see the [Earn As You Go](../platform/earn-as-you-go) guide.
 
-*   **Wallet & Balance:** Integrates directly with **Stripe Connect** to show your available and pending balances.
-*   **Revenue:** A ledger of transactions and payouts related to user subscriptions or pay-per-use interactions with your agent.
+*   **Wallet & Balance** shows your account totals across agents. You can also check your Stripe Connect onboarding status.
+*   **Revenue** shows recorded events for the selected agent. Preview credits do not trigger creator settlement or automatic payouts.
 
+
+## End a rollout
+
+Pause distribution first. Choose **End rollout** to stop future expansion and free the rollout slot. Existing users can continue to run that build. Publishing a higher stable release ends an older paused rollout automatically. Use **Withdraw** only if the build must also stop running.
+
+**Details & recovery** shows first-run successes and failures after switching. A version change can apply before anyone runs the Agent. A failed first run may also reflect inputs, external services or authorization. Check the run before withdrawing a build.

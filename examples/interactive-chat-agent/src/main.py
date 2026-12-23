@@ -1,8 +1,8 @@
 """Multi-turn chat; Google credentials stay behind the scoped platform broker.
 
 Adapted from the MIT-licensed Interactive Chat Agent by John. Each turn rebuilds
-its messages from the worker-provided history. The existing managed LLM proxy
-continues supplying ChatOpenAI configuration; no provider OAuth token is used.
+its messages from the worker-provided history. ChatOpenAI requires a separate
+provider credential. The Google Connector grants no access to models.
 """
 
 import asyncio
@@ -61,8 +61,8 @@ def invoke(inputs: dict) -> dict:
         elif role in ("assistant", "ai"):
             messages.append(AIMessage(content=content))
     messages.append(HumanMessage(content=message))
-    # ChatOpenAI reads the managed proxy settings injected by the worker.
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
+    # The local operator supplies the declared OPENAI_API_KEY.
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, max_retries=0)
     response = llm.invoke(messages)
     # Do not write account context, conversation content or credentials to logs.
     print(f"[ChatAgent] turns={len(history)} reply_complete=true")

@@ -1,57 +1,81 @@
 ---
-title: Tool API Keys
-summary: Learn how to declare tool permissions and API keys for your Charm Agents.
+title: Model and tool access
+summary: Declare key names and use an approved Runner session for model tests.
 ---
 
-When building your Charm Agents, you may rely on various external APIs and tools (e.g., search engines, web scrapers, data platforms). The Charm ecosystem securely provisions these credentials dynamically at runtime, ensuring your agent always has the access it needs—without hardcoding secrets into your bundles.
+## Personal credentials
 
-## Declaring Required Keys
-
-Starting from UAC schema version `0.4.2`, your agent's required environment variables are split logically into `models` and `tools` within your `charm.yaml` manifest:
+Declare only the names your agent needs. Keep values in the runtime secret store. Code in the agent can read any credential you supply. Use a dedicated, limited credential for trusted code and remove it when access ends.
 
 ```yaml
-# charm.yaml
-version: "{manifest_version}"
-# ...
 runtime:
   adapter:
-    type: "openclaw"
+    type: custom
+    entry_point: "python main.py"
     environment_variables:
-      models:
-        - "OPENAI_API_KEY"
-      tools:
-        - "SERPER_API_KEY"
-        - "FIRECRAWL_API_KEY"
+      models: [OPENAI_API_KEY]
+      tools: [SERPER_API_KEY]
 ```
 
-- **`models`**: Used for your underlying LLM API keys (e.g., `OPENAI_API_KEY`, `GEMINI_API_KEY`).
-- **`tools`**: Used for your External Services and MCP Skills (e.g., Web REST API keys, Data providers).
+Use this fragment for trusted local runs. The Web and mini chat clients cannot supply personal keys. Previously saved browser values are ignored. Never paste a key into a chat, release note or manifest.
 
-> [!IMPORTANT]
-> **Never hardcode API keys in your source code.** The Charm Cloud Runner securely resolves and injects these variables directly into your agent's execution container from the user's secure vault at runtime.
+For a project that declares personal keys, use `charm push . --draft` to save a private build. A tool key can trigger a review. Even after review, you need a new version that works without personal keys before testing or distributing it through the Store. Use [scoped connectors](/platform/oauth) where available. Verify the integration locally before removing the old declaration. Existing versions remain in version history.
 
-## Pre-Supported Tool Keys
+## Managed model preview
 
-The Charm Store automatically analyzes your `tools` definition array upon deployment. Currently, the Global Platform natively supports the following Tool Keys right out of the box:
+The test Runner accepts a separately approved agent version, account and model. Public uploads with this field are blocked during the pilot. Keep personal model declarations out of this configuration. Long-running agents, OpenClaw and Hermes cannot use this preview.
 
-- `TAVILY_API_KEY` (Tavily Search Engine)
-- `FIRECRAWL_API_KEY` (Firecrawl Web Scraper)
-- `SERPER_API_KEY` (Serper Google Search API)
-- `BROWSERLESS_API_KEY` (Browserless Headless Chrome Integration)
-- `JIGSAW_STACK_API_KEY` (JigsawStack)
-- `BRAVE_API_KEY` (Brave Web Search)
+```yaml
+runtime:
+  lifecycle: serverless
+  adapter:
+    type: custom
+    entry_point: "python main.py"
+  managed_model: small
+```
 
-If your agent only relies on keys from this whitelisted repository, your deployment pipeline to the Charm Store will be processed automatically without delay.
+Replace `small` with the exact approved alias. A model in a provider catalog alone grants no access. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
 
-## Pushing Custom APIs or New Keys
+```python
+from uuid import uuid4
+from charm.managed import complete
 
-We know developers build custom tools and push the boundaries of agent capabilities. If you are building a custom runtime skill or utilizing an API key not currently on the supported list, here is how you get it supported:
+operation = uuid4()
+result = complete(
+    [{"role": "user", "content": "Reply with the word ready."}],
+    operation=operation,
+    max_tokens=16,
+)
+print(result["choices"][0]["message"]["content"])
+```
 
-1. **Declare the exact key**: Define your unique, custom key (e.g., `MY_CUSTOM_TOOL_KEY`) in the `tools` array of your `charm.yaml`.
-2. **Publish your Agent**: Run `charm publish` to push your bundle to the Charm Store.
-3. **Automated Pending State**: The Charm pre-flight systems will intercept the deployment request upon detecting an unknown API requirement, and temporarily park your agent in a `Pending_Platform_Support` status.
-4. **ChatOps Approval**: An automated alert is dispatched to the Charm Infrastructure Team via Discord. The team evaluates the compatibility requirements.
-5. **Auto-Resume & Publication**: Once our team reviews and approves the key, your agent gets instantaneously verified and published. Your unique tool key is subsequently seeded into the global repository, meaning all future deployments involving this key will be instantly validated!
+### Streaming and optional capabilities
 
-> [!TIP]
-> Need an API key approved faster for a time-critical deployment? Don't hesitate to directly reach out to the core team in our [Community Discord server](https://discord.gg/gdakynHUEb).
+Only approved routes can use streaming, reasoning or function calls. Each call uses one operation ID. Consume all events, including the final usage event. An interrupted response can contain partial text. Check its status before starting another call.
+
+```python
+from uuid import uuid4
+from charm.managed import stream
+
+for chunk in stream(
+    [{"role": "user", "content": "Reply with one short greeting."}],
+    operation=uuid4(),
+    max_tokens=64,
+):
+    for choice in chunk["choices"]:
+        print(choice["delta"].get("content") or "", end="")
+```
+
+Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and `tools` (function definitions only). For reasoning calls the limit includes reasoning tokens. Review function arguments and permissions in your application before executing a tool. Declaring a function does not authorize any external action.
+
+The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
+
+## Reading a usage preview
+
+Expand **Usage details** to see the rate revision and USD per million tokens. Count uncached input, cached input and output once each. For example, at illustrative rates of $0.15 for input and $0.60 for output, 12 uncached input tokens and 2 output tokens cost $0.000003, or 0.003 preview credits. The preview uses 1,000 credits per USD. Rates can vary by model and revision.
+
+Supplier discounts do not change the rate for a completed request. Legacy usage estimates, a preview credit and a wallet payment are separate records. Only a confirmed, delivered call counts toward net preview credits. A released or expired hold is excluded. A refund reverses the preview charge. Tool execution can incur a separate provider cost.
+
+## Migration
+
+Agents relying on automatic shared keys need explicit access before moving to the candidate Runner. Keep installed versions pinned while testing. Change the manifest in a new version, include the access change in release notes and review it before switching. The pilot does not substitute another model when the requested one is unavailable.

@@ -14,8 +14,8 @@ pip install -U charmos
 ```
 
 > [!TIP]
-> **Zero-Latency Update Checker**
-> The CLI automatically checks PyPI for updates in the background. If a new version is available, it will display a seamless non-blocking notification in your terminal.
+> **CLI updates**
+> The CLI checks PyPI for updates at most once a day. This check is separate from the automatic update preference for each Agent.
 
 ---
 
@@ -44,8 +44,10 @@ Prints the email address and token status of the currently authenticated develop
 ### `charm auth manual`
 If you are operating in a headless environment (e.g., SSH, CI/CD pipeline) where a browser cannot be opened, use this command to paste a Personal Access Token directly.
 ```bash
-charm auth manual --token <YOUR_TOKEN>
+charm auth manual
 ```
+
+Enter the token at the hidden prompt. Keep it out of shell history.
 
 ### `charm auth logout`
 Purges the local credential configuration (`~/.charm/config.toml`).
@@ -58,7 +60,7 @@ Scaffolds a new Charm Agent project. It auto-generates the required `charm.yaml`
 
 ```bash
 # Initialize interactive wizard
-charm init --interactive
+charm init my-agent --interactive
 
 # Initialize a new code-based agent instantly
 charm init my-new-agent --template python
@@ -66,8 +68,8 @@ charm init my-new-agent --template python
 
 | Option | Default | Description |
 | :--- | :--- | :--- |
-| `[name]` | `.` | The directory path to scaffold the project into. Use `.` for the current directory. |
-| `--template` | `python` | The starting template. Valid options: `python`, `openclaw`, `research-agent`, `code-review-agent`, `customer-support-agent`, `data-pipeline-agent`, `slack-bot`. |
+| `name` | Required | The directory path to scaffold the project into. Use `.` for the current directory. |
+| `--template` | `python` | The starting template. Valid options: `python`, `openclaw`, `research-agent`, `code-review-agent`, `customer-support-agent`, `data-pipeline-agent`, `slack-bot`, `hermes-agent`. |
 | `--create` | | Generate only a single file from a template instead of scaffolding a full folder (e.g. `--create charm.yaml`). |
 | `--interactive` | `false` | Launch the interactive TUI prompt to visually guide you through project setup. |
 
@@ -75,7 +77,7 @@ charm init my-new-agent --template python
 
 ## Local Development (`charm run`)
 
-The most powerful command in your local workflow. `charm run` allows you to execute your agent locally using identical boundaries to the Cloud Runner simulator.
+Use `charm run` to check local behavior. Test real OAuth sessions, notifications and version transitions separately on the hosted service.
 
 ```bash
 # Run in interactive CLI chat mode
@@ -84,54 +86,46 @@ charm run
 # Run a headless JSON payload test
 charm run --json '{"query": "Summarize the latest AI trends"}'
 
-# Simulate the exact cloud container environment locally
+# Test in a local container
 charm run --docker
 ```
 
 | Option | Shorthand | Description |
 | :--- | :--- | :--- |
 | `[path]` | `.` | Path to the Charm project root. |
-| `--input` | `-i` | Send a simple string text input to the agent. |
+| `--input` | `-i` | Send a string under the `input` key. For `query` or `message` use `--json`. |
 | `--json` | | Send a complex, deeply-nested raw JSON payload. |
 | `--input-file`| `-f` | Provide a path to a JSON file containing a list of structured test cases to bulk-run logic tests. |
-| `--docker` | | **Advanced:** Boots a real-time local Docker container strictly mimicking the production `ucmind/runner-base` environment, mounting your code, and outputting server-sent events (SSE). |
-
+| `--docker` | | Runs a local container simulation. Hosted images and permissions can differ. |
 | `--mock-skills` | | Forces the executor to bypass actual MCP skill connections for isolated unit testing. |
 
 ---
 
 ## Validation (`charm validate`)
 
-Performs a rigorous local static analysis of your project. This command executes prior to `charm push` but can be run manually to lint your setup.
+Run validation explicitly before packaging. It can import Python entry points, so review unfamiliar code first. A successful check cannot verify hosted Connector access or runtime availability.
 
 ```bash
 charm validate
 ```
 
 **Checks Performed:**
-1. **Schema Validation:** Ensures `charm.yaml` strictly conforms to the UAC specification.
-2. **Path Portability:** Scans internal Python files for hardcoded absolute paths (e.g., `/Users/dev/...`) which will instantly crash when deployed to the cloud runner.
-3. **Entry Point Verification:** For Python and Custom adapters, it imports your `main.py` locally and maps the signature to ensure your `agent(inputs, callbacks)` conforms exactly to the required parameters.
+1. **Schema Validation:** Checks the manifest against SDK models. Unknown fields can be ignored, so confirm the resolved metadata in a dry run.
+2. **Path Portability:** Scans internal Python files for hardcoded absolute paths (e.g., `/Users/dev/...`) which may fail in the hosted runtime.
+3. **Entry Point Verification:** Imports the configured Python module and checks the entry point. This can run module-level code.
 
 ---
 
 ## Deployment (`charm push`)
 
-Bundles your source code, computes the `.charmignore` exclusions, and securely deploys your agent globally onto the Charm Store. 
-
-When your deployment is completed, the CLI will trigger an auto-restart for existing installations and automatically copy your dedicated Store Distribution URL directly into your operating system's clipboard.
+See [charm push](/cli/push) for login, exclusions, immutable versions and registration results. Publishing changes availability. Each installation follows its [update preferences](/platform/updates).
 
 ```bash
-charm push
+charm push . --dry-run --release-notes "Improves report formatting"
+charm push . --draft --release-notes "Improves report formatting"
 ```
 
-| Option | Description |
-| :--- | :--- |
-| `[path]` | Path to the Charm project root (defaults to `.`). |
-| `--dry-run` | Executes the entire build process to display exactly which files will be packaged and the resulting bundle size in Megabytes, but halts before uploading. |
-
-> [!WARNING]
-> Charm enforces a strict **maximum bundle size of 50.0 MB**. If you are bundling heavy machine-learning checkpoint files or non-essential directories (like `node_modules` or `.venv`), use `.charmignore` to exclude them.
+The dry run prints metadata and size without uploading. Check the 50 MiB limit and review `.charmignore`. Confirm the preview CLI supports both release flags before uploading. Omitting `--draft` can make the release stable immediately.
 
 ---
 

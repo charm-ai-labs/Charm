@@ -26,12 +26,23 @@
         },
         "responses": {
           "200": {
-            "description": "Server-Sent Events stream",
+            "description": "Read all SSE events. A successful HTTP response alone does not confirm completion.",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or invalid user session"
+          },
+          "409": {
+            "description": "Refresh the Store plan and review eligibility before trying again"
           },
           "422": {
             "description": "Validation Error",
@@ -43,7 +54,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/agents": {
@@ -295,19 +311,19 @@
         }
       }
     },
-    "/v1/upgrade": {
+    "/v1/releases/check": {
       "post": {
         "tags": [
           "Versions"
         ],
-        "summary": "Upgrade Agent",
-        "description": "Upgrade agent to new version",
-        "operationId": "upgrade_agent_v1_upgrade_post",
+        "summary": "Check Release",
+        "description": "Check the selected bundle and runtime without starting a user task. A stale or invalid release returns 409.",
+        "operationId": "check_release_v1_releases_check_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpgradeRequest"
+                "$ref": "#/components/schemas/CheckRequest"
               }
             }
           },
@@ -318,11 +334,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Upgrade Agent V1 Upgrade Post"
-                }
+                "schema": {}
               }
             }
           },
@@ -336,7 +348,68 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/upgrade": {
+      "post": {
+        "tags": [
+          "Versions"
+        ],
+        "summary": "Upgrade a managed Agent",
+        "description": "Only for managed workspaces. Read the Store plan first. Require a final event with success=true and the requested version, with no error event. On interruption read the plan again before retrying.",
+        "operationId": "upgrade_agent_v1_upgrade_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Read all SSE events. A successful HTTP response alone does not confirm completion.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or invalid user session"
+          },
+          "409": {
+            "description": "Refresh the Store plan and review eligibility before trying again"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/versions/{agent_id}": {
@@ -344,8 +417,8 @@
         "tags": [
           "Versions"
         ],
-        "summary": "Get Agent Versions",
-        "description": "Get all versions for an agent",
+        "summary": "List public stable releases",
+        "description": "Returns public stable releases only. Use the authenticated Store plan for installation-specific history and eligibility.",
         "operationId": "get_agent_versions_v1_versions__agent_id__get",
         "parameters": [
           {
@@ -390,7 +463,7 @@
           "Versions"
         ],
         "summary": "Rollback Agent",
-        "description": "Rollback agent to previous version",
+        "description": "Restore the eligible previous managed version. Only for managed workspaces. Read the Store plan first. Require a final event with success=true and the requested version, with no error event. On interruption read the plan again before retrying.",
         "operationId": "rollback_agent_v1_rollback_post",
         "requestBody": {
           "content": {
@@ -404,12 +477,23 @@
         },
         "responses": {
           "200": {
-            "description": "SSE stream",
+            "description": "Read all SSE events. A successful HTTP response alone does not confirm completion.",
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
               }
             }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Missing or invalid user session"
+          },
+          "409": {
+            "description": "Refresh the Store plan and review eligibility before trying again"
           },
           "422": {
             "description": "Validation Error",
@@ -421,7 +505,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/runs/{run_id}": {
@@ -529,9 +618,14 @@
         "tags": [
           "Runs"
         ],
-        "summary": "Complete Run",
+        "summary": "Complete Run (internal worker only)",
         "description": "Mark run as complete",
         "operationId": "complete_run_v1_runs__run_id__complete_post",
+        "security": [
+          {
+            "InternalWorker": []
+          }
+        ],
         "parameters": [
           {
             "name": "run_id",
@@ -629,9 +723,14 @@
         "tags": [
           "Runs"
         ],
-        "summary": "Update Progress",
+        "summary": "Update Progress (internal worker only)",
         "description": "Update run progress",
         "operationId": "update_progress_v1_runs__run_id__progress_post",
+        "security": [
+          {
+            "InternalWorker": []
+          }
+        ],
         "parameters": [
           {
             "name": "run_id",
@@ -1861,22 +1960,23 @@
           "Notifications"
         ],
         "summary": "Get Unread Count",
-        "description": "Get unread notification count",
+        "description": "Get the signed-in account's unread reply count.",
         "operationId": "get_unread_count_v1_notifications_count_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Get Unread Count V1 Notifications Count Get"
-                }
+                "schema": {}
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/notifications": {
@@ -1885,53 +1985,41 @@
           "Notifications"
         ],
         "summary": "List Notifications",
-        "description": "List notifications",
+        "description": "Use receipts=2 with visible reply IDs or a snapshot. Get unread_count and notifications grouped by thread. Set limit from 1 to 100.",
         "operationId": "list_notifications_v1_notifications_get",
+        "security": [
+          {
+            "UserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "receipts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Receipts"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "type": "array",
-                  "title": "Response List Notifications V1 Notifications Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Notifications"
-        ],
-        "summary": "Create Notification",
-        "description": "Create notification",
-        "operationId": "create_notification_v1_notifications_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotificationCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Create Notification V1 Notifications Post"
-                }
+                "schema": {}
               }
             }
           },
@@ -1953,8 +2041,8 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Mark as Read",
-        "description": "Mark notifications as read",
+        "summary": "Mark As Read",
+        "description": "Acknowledge visible run_ids or dismiss a thread snapshot. Refresh after HTTP 409.",
         "operationId": "mark_as_read_v1_notifications_read_post",
         "requestBody": {
           "content": {
@@ -1971,11 +2059,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Mark As Read V1 Notifications Read Post"
-                }
+                "schema": {}
               }
             }
           },
@@ -1989,38 +2073,38 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
-    "/v1/notifications/{notification_id}": {
-      "put": {
+    "/v1/notifications/read/v2": {
+      "post": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Update Notification",
-        "description": "Update notification",
-        "operationId": "update_notification_v1_notifications__notification_id__put",
-        "parameters": [
-          {
-            "name": "notification_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Notification Id"
+        "summary": "Mark As Read",
+        "description": "Acknowledge visible run_ids or dismiss a thread snapshot. Refresh after HTTP 409.",
+        "operationId": "mark_as_read_v1_notifications_read_v2_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationRead"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Update Notification V1 Notifications  Notification Id  Put"
-                }
+                "schema": {}
               }
             }
           },
@@ -2034,29 +2118,65 @@
               }
             }
           }
-        }
-      },
-      "delete": {
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/key": {
+      "get": {
         "tags": [
           "Notifications"
         ],
-        "summary": "Delete Notification",
-        "description": "Delete notification",
-        "operationId": "delete_notification_v1_notifications__notification_id__delete",
-        "parameters": [
-          {
-            "name": "notification_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Notification Id"
+        "summary": "Get Public Key",
+        "description": "Get the public Web Push key and enabled native providers (apns, wns).",
+        "operationId": "get_public_key_v1_notifications_key_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
             }
           }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/device": {
+      "post": {
+        "tags": [
+          "Notifications"
         ],
+        "summary": "Register Push Device",
+        "description": "Register or remove this account's push subscription. Save subscription_id to revoke on restart.",
+        "operationId": "register_push_device_v1_notifications_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDevice"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -2068,7 +2188,57 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/device/revoke": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Revoke Device",
+        "description": "Revoke a native subscription belonging to the signed-in account.",
+        "operationId": "revoke_device_v1_notifications_device_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          }
+        ]
       }
     },
     "/v1/users/me": {
@@ -2695,19 +2865,48 @@
         "type": "object",
         "title": "AgentUpdate"
       },
+      "CheckRequest": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "version",
+          "revision"
+        ],
+        "title": "CheckRequest"
+      },
       "CompleteRunRequest": {
         "properties": {
           "status": {
             "type": "string",
-            "title": "Status",
-            "default": "success"
+            "enum": [
+              "success",
+              "failed",
+              "cancelled",
+              "completed"
+            ],
+            "title": "Status"
           },
           "result_content": {
             "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
+              {},
               {
                 "type": "null"
               }
@@ -2727,6 +2926,9 @@
           }
         },
         "type": "object",
+        "required": [
+          "status"
+        ],
         "title": "CompleteRunRequest"
       },
       "DaemonControl": {
@@ -2801,37 +3003,10 @@
             "title": "Adapter Type",
             "default": "python"
           },
-          "runtime_mode": {
-            "type": "string",
-            "title": "Runtime Mode",
-            "default": "standard"
-          },
           "lifecycle": {
             "type": "string",
             "title": "Lifecycle",
             "default": "serverless"
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Run Id"
-          },
-          "completion_callback_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completion Callback Url"
           }
         },
         "type": "object",
@@ -2884,53 +3059,22 @@
         ],
         "title": "JobCreate"
       },
-      "NotificationCreate": {
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "title": "User Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "body": {
-            "type": "string",
-            "title": "Body"
-          },
-          "notification_type": {
-            "type": "string",
-            "title": "Notification Type",
-            "default": "info"
-          }
-        },
-        "type": "object",
-        "required": [
-          "user_id",
-          "title",
-          "body"
-        ],
-        "title": "NotificationCreate"
-      },
       "NotificationRead": {
         "properties": {
-          "notification_ids": {
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          },
+          "run_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Notification Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "notification_ids"
-        ],
-        "title": "NotificationRead"
-      },
-      "ProgressRequest": {
-        "properties": {
-          "current_status": {
+            "maxItems": 100,
+            "title": "Run Ids",
+            "description": "Visible saved replies only."
+          },
+          "snapshot": {
             "anyOf": [
               {
                 "type": "string"
@@ -2939,22 +3083,121 @@
                 "type": "null"
               }
             ],
+            "title": "Snapshot",
+            "description": "For explicit dismissal only, supply updated_at instead of run_ids."
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread_id"
+        ],
+        "title": "NotificationRead"
+      },
+      "ProgressRequest": {
+        "properties": {
+          "current_status": {
+            "type": "string",
+            "maxLength": 512,
             "title": "Current Status"
           }
         },
         "type": "object",
+        "required": [
+          "current_status"
+        ],
         "title": "ProgressRequest"
+      },
+      "PushDevice": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "web",
+              "apns",
+              "wns"
+            ],
+            "title": "Platform"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "keys": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "endpoint"
+        ],
+        "title": "PushDevice"
+      },
+      "RevokeDevice": {
+        "properties": {
+          "subscription_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Subscription Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subscription_id"
+        ],
+        "title": "RevokeDevice"
       },
       "RollbackRequest": {
         "properties": {
           "agent_id": {
             "type": "string",
             "title": "Agent Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Previous eligible version. OpenClaw also requires a verified backup for this workspace."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "description": "Installation revision from a fresh authenticated Store view."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmed",
+            "description": "Require explicit user confirmation before sending."
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id",
+            "description": "Active conversation UUID. Required for serverless OpenClaw."
           }
         },
         "type": "object",
         "required": [
-          "agent_id"
+          "agent_id",
+          "version",
+          "revision",
+          "confirmed"
         ],
         "title": "RollbackRequest"
       },
@@ -3039,13 +3282,40 @@
           },
           "version": {
             "type": "string",
-            "title": "Version"
+            "title": "Version",
+            "description": "Exact eligible destination from the current Store plan."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "description": "Installation revision from a fresh authenticated Store view."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmed",
+            "description": "Require explicit user confirmation before sending."
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id",
+            "description": "Active conversation UUID. Required for serverless OpenClaw."
           }
         },
         "type": "object",
         "required": [
           "agent_id",
-          "version"
+          "version",
+          "revision",
+          "confirmed"
         ],
         "title": "UpgradeRequest"
       },
@@ -3081,6 +3351,16 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "UserSession": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "InternalWorker": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   },

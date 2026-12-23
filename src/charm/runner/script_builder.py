@@ -1,9 +1,11 @@
 import base64
+import gzip
 import json
 import os
 import shlex
 from typing import Any, Dict, List, Optional
 
+from ..contracts.uac import DEFAULT_OPENCLAW_MODEL
 from .protocol import EVENT_PREFIX
 from .skill_installer import SkillInstaller
 
@@ -26,6 +28,8 @@ class BashScriptBuilder:
         # Environment Variables
         env_file_lines = []
         for k, v in env_vars.items():
+            if k.startswith(("CHARM_UPGRADE_", "CHARM_ROLLBACK_", "CHARM_BACKUP_")):
+                continue
             # Escape newlines and quotes to prevent bash errors
             safe_val = str(v).replace("\n", "\\n").replace('"', '\\"')
             env_file_lines.append(f'{k}="{safe_val}"')
@@ -164,10 +168,10 @@ proxy_key  = os.environ.get("CHARM_LLM_PROXY_KEY", "")
 if not proxy_base or not proxy_key:
     sys.exit(0)
 try:
-    raw = cfg.get("agents", {}).get("defaults", {}).get("model", {}).get("primary", "openai/gpt-4o")
+    raw = cfg.get("agents", {}).get("defaults", {}).get("model", {}).get("primary", "openai/__DEFAULT_OPENCLAW_MODEL__")
     model_id = raw.split("/", 1)[-1] if "/" in raw else raw
 except Exception:
-    model_id = "gpt-4o"
+    model_id = "__DEFAULT_OPENCLAW_MODEL__"
 cfg.setdefault("agents", {}).setdefault("defaults", {})["model"] = {"primary": "openai/" + model_id}
 cfg.setdefault("models", {}).setdefault("providers", {})["openai"] = {
     "baseUrl": proxy_base, "apiKey": proxy_key,
@@ -182,7 +186,7 @@ auth_dir.mkdir(parents=True, exist_ok=True)
     "profiles": {"openai:api": {"type": "api_key", "provider": "openai", "key": proxy_key}},
 }, indent=2))
 print("OpenClaw LLM proxy configured:", proxy_base)
-"""
+""".replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
             b64_oc_proxy_patch = base64.b64encode(_oc_proxy_patch_py.encode()).decode()
 
             execution_cmd = f"""
@@ -245,49 +249,39 @@ PYEOF
         # the snapshot tarball back into the workspace and exits 0 — the cleanup trap
         # emits internal_run_finished so the runner knows the restore succeeded.
         # The block runs before source setup so no bundle download is required.
-        rollback_block = """        # Rollback workspace restore (Agentic OTA)
+        from pathlib import Path
+
+        helper = base64.b64encode(gzip.compress(Path(__file__).with_name("workspace_backup.py").read_bytes(),mtime=0)).decode()
+        recovery = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")));ws=os.environ["CHARM_WORKSPACE_DIR"];restore_backup(ws,os.environ["CHARM_ROLLBACK_SNAPSHOT_PATH"],os.environ["CHARM_BACKUP_DIGEST"])'"""
+        backup = f"""python3 -c 'import base64,gzip,os;exec(gzip.decompress(base64.b64decode("{helper}")))
+try:
+    ref=os.environ.get("CHARM_UPGRADE_PLAN_FILE")
+    plan=Path(ref).read_bytes() if ref else os.environ["CHARM_UPGRADE_PLAN"]
+    print(apply_workspace_update(os.environ["CHARM_WORKSPACE_DIR"],os.environ["CHARM_UPGRADE_SNAPSHOT_VERSION"],plan))
+except ValueError:
+    print("unchanged")'"""
+        rollback_block = """
         if [ -n "$CHARM_ROLLBACK_SNAPSHOT_PATH" ]; then
-            echo '::CHARM_EVENT::{"type":"status","content":"Restoring workspace from snapshot..."}'
-            mkdir -p "$CHARM_WORKSPACE_DIR"
-            # Clear current workspace contents while preserving the .snapshots directory.
-            find "$CHARM_WORKSPACE_DIR" -mindepth 1 -maxdepth 1 ! -name '.snapshots' -exec rm -rf {} +
-            if [ -f "$CHARM_ROLLBACK_SNAPSHOT_PATH" ]; then
-                tar -xzf "$CHARM_ROLLBACK_SNAPSHOT_PATH" -C "$CHARM_WORKSPACE_DIR"
-                echo '::CHARM_EVENT::{"type":"status","content":"Workspace restored successfully."}'
-                echo '::CHARM_EVENT::{"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}'
-                exit 0
-            else
-                echo '::CHARM_EVENT::{"type":"error","content":"Snapshot not found: $CHARM_ROLLBACK_SNAPSHOT_PATH"}'
+            """ + recovery + """
+            echo '::CHARM_EVENT::{"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}'
+            exit 0
+        fi"""
+        snapshot_block = """
+        if [ -n "$CHARM_UPGRADE_SNAPSHOT_VERSION" ]; then
+            digest=$(""" + backup + """)
+            if [ "$digest" = unchanged ]; then
+                echo '::CHARM_EVENT::{"type":"status","content":"Workspace unchanged"}'
                 exit 1
             fi
-        fi"""
-
-        # Pre-upgrade workspace snapshot block (Agentic OTA Rollback — Gap 3)
-        # This block is a no-op on normal runs.  When CHARM_UPGRADE_SNAPSHOT_VERSION is
-        # set (injected by the /v1/upgrade runner path) the workspace is tarred into
-        # $CHARM_WORKSPACE_DIR/.snapshots/<old_version>.tar.gz before the merge begins,
-        # giving operators a one-command rollback path.
-        snapshot_block = """        # Pre-upgrade workspace snapshot (Agentic OTA)
-        if [ -n "$CHARM_UPGRADE_SNAPSHOT_VERSION" ]; then
-            echo '::CHARM_EVENT::{"type":"status","content":"Creating workspace snapshot..."}'
-            SNAPSHOT_DIR="$CHARM_WORKSPACE_DIR/.snapshots"
-            mkdir -p "$SNAPSHOT_DIR"
-            SNAPSHOT_ARCHIVE="$SNAPSHOT_DIR/${CHARM_UPGRADE_SNAPSHOT_VERSION}.tar.gz"
-            # Only compress if the workspace has content beyond the .snapshots dir itself.
-            if [ -n "$(ls -A "$CHARM_WORKSPACE_DIR" 2>/dev/null | grep -v '^\\.snapshots$')" ]; then
-                tar -czf "$SNAPSHOT_ARCHIVE" \\
-                    --exclude='.snapshots' \\
-                    -C "$CHARM_WORKSPACE_DIR" . 2>/dev/null || true
-                echo '::CHARM_EVENT::{"type":"status","content":"Workspace snapshot saved."}'
-            else
-                echo '::CHARM_EVENT::{"type":"status","content":"Workspace empty — snapshot skipped."}'
-            fi
+            echo "::CHARM_EVENT::{\\"type\\":\\"status\\",\\"content\\":\\"Snapshot verified: $digest\\"}"
+            echo '::CHARM_EVENT::{"type":"final","content":"UPGRADE_COMPLETE: verified"}'
+            exit 0
         fi"""
 
         # Cleanup & Persistence Logic
         cleanup_function = """
         function cleanup {
-            EXIT_CODE=$?
+            EXIT_CODE=$1
             echo '::CHARM_EVENT::{"type":"status","content":"Saving Execution Context..."}'
             
             # [Removed] Memory Sync logic (curl POST to store)
@@ -307,7 +301,7 @@ PYEOF
             
             echo '::CHARM_EVENT::{"type":"internal_run_finished","content":{"exit_code":'"$EXIT_CODE"',"duration_ms":0}}'
         }
-        trap cleanup EXIT
+
         """
 
         # Assemble Final Script
@@ -318,11 +312,12 @@ PYEOF
         
         {cleanup_function}
         
-        trap "kill $HEARTBEAT_PID 2>/dev/null; cleanup" EXIT
+        trap 'code=$?; kill "$HEARTBEAT_PID" 2>/dev/null || true; cleanup "$code"' EXIT
 
         mkdir -p agent_code && cd agent_code
 
         {rollback_block}
+        {snapshot_block}
 
         {source_setup_block}
 
@@ -331,8 +326,6 @@ PYEOF
 
         mkdir -p "$CHARM_WORKSPACE_DIR"
         mkdir -p /app/artifacts_mount
-
-        {snapshot_block}
 
         # Install Dependencies
         {install_node_deps_block}

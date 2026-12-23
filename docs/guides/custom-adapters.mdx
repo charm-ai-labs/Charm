@@ -5,7 +5,7 @@ summary: Build and register a third-party framework adapter using Python entry p
 
 Use this guide when you are a **plugin author** integrating a new Python framework (AG2, AutoGen, an internal runtime, etc.) — not when you only need a plain Python function agent.
 
-> **Using plain Python only?** You probably want the built-in **`custom`** adapter from `charm init --template python`. See [Custom Python Adapter](/adapters/custom). This guide is for registering a **new adapter name** via entry points.
+> **Using plain Python only?** You probably want the built-in **`custom`** adapter from `charm init my-agent --template python`. See [Custom Python Adapter](/adapters/custom). This guide is for registering a **new adapter name** via entry points.
 
 ## How discovery works
 
@@ -137,7 +137,7 @@ For heavy adapters, you should provide a custom image:
 
 1. Build a Docker image based on [charm-base](https://github.com/charm-ai-labs/Charm/pkgs/container/charm-base) or an official runner image
 2. `RUN uv pip install charm-adapter-ag2` (or `pip install`) inside the Dockerfile
-3. Set `runtime.custom_image` to the pushed image URI
+3. For local Docker tests, set `runtime.custom_image` to the image URI. Hosted deployments require [an approved runtime](/platform/base-images#custom-images). Remove the local override before registering a hosted build.
 
 ```yaml
 runtime:
@@ -152,10 +152,10 @@ runtime:
 To make your adapter discoverable by the global Charm community:
 
 1. Fork the [charm-community-plugin](https://github.com/charm-ai-labs/charm-community-plugin) repository.
-2. Edit `adapters/registry.json` to add your package name (`charm-adapter-ag2`).
+2. Create `adapters/manifests/<id>.json` to add your package name (`charm-adapter-ag2`).
 3. Submit a Pull Request.
 
-Once merged, your adapter will instantly appear in the **Charm Store Plugins Gallery**, allowing users to one-click copy the install command.
+Once merged, your adapter will appear after the registry rebuild in the **Charm Store Plugins Gallery**, allowing users to one-click copy the install command.
 
 See [Custom Runtimes](/guides/custom-runtimes) for registry and IAM notes.
 

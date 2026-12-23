@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- Verify daemon ownership and the mounted workspace before reuse or control. A missing or mismatched binding now blocks the operation until reviewed. Deploy the matching Runner for automatic low-balance pauses.
+
+- Document private draft uploads for projects with personal key declarations and the Store restrictions on publishing, purchase and version changes.
+
+- Keep the existing OpenClaw fallback consistent in the adapter, runtime scripts and schema. New examples pin an explicit model. A model name does not grant hosted access or authorize charges.
+
+- Support streaming, function declarations and reasoning effort on approved managed test routes. An incomplete stream raises an error without retrying.
+
+- Add optional `runtime.managed_model` and a single-attempt client for approved test runs. The candidate Runner stops injecting shared provider credentials. Existing agents that relied on implicit keys need an explicit supported credential or a newly approved version before rollout.
+
+- Keep files on failed scaffolding and check template destinations before writing. Use regular manifest and ignore files. An unreadable `.charmignore` now stops packaging.
+
+- Align the release tutorials, manifest examples and template guide with draft uploads and hosted runtime checks. Fix offline Python scaffolding and preserve nested YAML fields during interactive setup. Stop if the Agent ID cannot be saved. Bundles now exclude `.env.*`, `credentials.json`, `.charmignore` and `.gitignore` by default and honor trailing slashes on directory exclusions.
+
+- Align editor completion for release notes and persistent data contracts with the SDK. Document ended rollouts, withdrawal recovery and the difference between a switch and a successful first run.
+
+- Document the Store preview’s single installed version in the Agent header, version confirmation buttons and when automatic updates take effect.
+
+- Accept optional top-level `release_notes` in `charm.yaml`. The CLI flag overrides it for a single upload. Existing manifests need no changes.
+
+- Recover interrupted scoped writes with a conditional journal. Verify the exact daemon build and persistent state before completing managed transitions. Pair with the release recovery migration and matching Runner. No automatic cross-schema migration is provided.
+
+- Add `charm push --draft` and `--release-notes`. Report pending registration separately from publication.
+- Add the optional `runtime.capabilities.data_schema` compatibility declaration.
+- Verify scoped workspace backups and stage conflict-free OpenClaw changes before activation. Older unverified snapshots require manual recovery. Deploy alongside the matching Store database and Runner changes.
+
 ## 0.6.1 — 2026-12-14
 
 - Require Python 3.11 or newer and refresh the development lockfile. This removes

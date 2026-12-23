@@ -1,44 +1,21 @@
 ---
-title: Agentic Merge
-summary: Understand how Charm safely upgrades OpenClaw agents while preserving user workspace modifications via an intelligent agentic merge.
+title: OpenClaw workspace updates
+summary: Review changes, preserve custom files and restore a verified workspace.
 ---
 
-OTA updates use an intelligent **Agentic Merge** approach to allow agents like OpenClaw to handle their own version upgrades. This mechanism ensures that any local customizations you have made are not blindly overwritten by a new software bundle.
+The Store asks for confirmation before changing an OpenClaw installation. The managed updater compares registered bundles and prepares a working copy. It applies a file change only when the current contents match the previous release or already match the new release. A conflicting edit stops the update. Resolve the conflict before retrying.
 
-## Overview
+## Backup and activation
 
-When an upgrade is triggered, the system does not simply replace your workspace with the new bundle. Instead, it calculates the differences (diff) between the old bundle and the new bundle, and then delegates the task of applying those differences to the local AI agent itself.
+The updater verifies a separate archive for each attempt, checks the candidate, then replaces the workspace while retaining the previous files. It waits for a completion event and clean exit. Daemon transitions also require a restart and a successful health check. If the outcome is uncertain, the installation may require support before it can run again.
 
-This approach mimics how a human developer resolves merge conflicts, allowing the agent to adapt the changes to your specific environment and customizations.
+## Scope
 
-## Core Process & Logic
+- Serverless updates compare top-level `.md`, `.txt` and `.json` assets. Other code runs from the selected bundle. The backup belongs to the original conversation.
+- Daemon changes apply to the installation's shared workspace. Plan a restart across conversations and verify the version actually loaded after restart.
+- The updater skips root-level `.charmignore` and `.gitignore` in older archives. These files are never applied to the workspace. Other hidden files, including nested ignore files, block the workspace update. Changes to `openclaw_runtime_config.json` or `input.json` require a separate migration. Change sets larger than 24,000 encoded bytes use a scoped, digest-checked transfer object on Cloud Run. Encoded plans are limited to 128 MiB. The workspace must also fit the runtime’s disk, memory and timeout limits.
+- File comparisons use SHA-256. Conflicts require manual resolution. The updater does not use a model to merge edits.
 
-The Agentic Merge process involves the following key stages:
+Keep an independent backup of critical data. Cloud jobs record verified preimages before writing live objects. A failed write attempts conditional recovery and stops on concurrent edits. A killed job may require operator reconciliation. This does not provide a multi-object atomic transaction. The Store exposes only a matching recovery point for the previous version. It does not guarantee permanent archive retention or restore external service state. Stop retrying if recovery is required.
 
-### 1. Trigger & Intercept
-During an upgrade, the runner intercepts the payload and looks for an upgrade diff (`__charm_upgrade_diff__`). When detected, the `OpenClaw Adapter` activates Agentic Merge mode and logs:
-`"🔧 Upgrade payload intercepted. Launching Agentic Merge Mode."`
-
-### 2. Preserve Workspace State
-In a normal startup, the workspace is seeded directly from the downloaded bundle. However, during an upgrade, this step is intentionally bypassed. 
-This is critical because the workspace must retain the **previous version's** files alongside any user customizations. If the workspace were seeded with the new bundle, the diff would not match the file contents, causing the merge to fail.
-
-### 3. Pre-upgrade Snapshot (Safety Backup)
-Before the agent alters any files, the system creates a backup of the current workspace state. 
-If the environment provides a `CHARM_UPGRADE_SNAPSHOT_VERSION`, a `.tar.gz` archive is saved to a hidden `.snapshots/` directory. This ensures a one-command rollback path if the merge fails.
-
-### 4. Agent Execution
-The OpenClaw Adapter injects the upgrade differences into a prompt template (e.g., `Execute upgrade with diff: {upgrade_diff}`).
-The OpenClaw agent receives this instruction and acts on the diff. It intelligently applies the necessary changes to the existing files, respecting any custom modifications you may have made previously.
-
-### 5. Completion & Rollback
-- **Success:** Once the agent successfully applies the changes, the adapter prepends `UPGRADE_COMPLETE:` to the final output. This acts as a sentinel signal for the runner to finalize the version increment.
-- **Rollback:** If an unrecoverable error occurs, the runner uses the `CHARM_ROLLBACK_SNAPSHOT_PATH` to clear the workspace and extract the snapshot, instantly reverting the agent to its last known healthy state.
-
-## Summary
-
-The OTA Agentic Merge is a robust workflow combining:
-1. Snapshot backups
-2. Preventing blind code overwrites
-3. LLM-driven intelligent conflict resolution
-4. Strict completion signals and rollback safety nets
+See [Revert a version or restore a backup](/guides/rollback) before restoring an earlier workspace.

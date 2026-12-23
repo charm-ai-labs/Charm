@@ -9,8 +9,10 @@ FLY_API_BASE = "https://api.machines.dev/v1"
 
 def machine_env(env: dict[str, str]) -> dict[str, str]:
     """OAuth credentials are job-scoped and must never persist in a Fly config."""
-    return {k: v for k, v in env.items() if not k.endswith("_ACCESS_TOKEN")
-            and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL", "CHARM_NANGO_SESSION_TOKEN"}}
+    return {k: v for k, v in env.items() if k in {
+        "CHARM_DAEMON_MODE", "CHARM_USER_ID", "CHARM_AGENT_ID",
+        "CHARM_INTERNAL_SECRET", "RUNNER_DAEMON_SECRET", "CHARM_BOOTSTRAP_SCRIPT", "CHARM_RELEASE_BOOT",
+    }}
 
 
 def resolve_machine_image(machine: dict[str, Any]) -> Optional[str]:
@@ -137,6 +139,7 @@ class FlyApiClient:
         machine_id: str,
         env_vars: dict[str, str],
         bootstrap_script: str,
+        image: Optional[str] = None,
     ) -> bool:
         """Push an updated bootstrap script to an existing machine config."""
         machine = await self.get_machine(session, machine_id)
@@ -148,13 +151,15 @@ class FlyApiClient:
             logger.error("[Fly.io] Machine %s has no config object; cannot update bootstrap", machine_id)
             return False
 
-        image = resolve_machine_image(machine)
+        image = image or resolve_machine_image(machine)
         if not image:
             logger.error("[Fly.io] Machine %s is missing config.image; cannot update bootstrap", machine_id)
             return False
 
         merged_env = machine_env(current_config.get("env") or {})
         merged_env.update(machine_env(env_vars))
+        if merged_env.get("RUNNER_DAEMON_SECRET"):
+            merged_env.pop("CHARM_INTERNAL_SECRET", None)
         merged_env["CHARM_DAEMON_MODE"] = "true"
         merged_env["CHARM_BOOTSTRAP_SCRIPT"] = bootstrap_script
 
@@ -204,6 +209,8 @@ class FlyApiClient:
                 "image": config.image or "ucmind/runner-base:latest",
                 "env": {
                         **machine_env(config.env_vars),
+                        "CHARM_USER_ID": user_id,
+                        "CHARM_AGENT_ID": config.agent_id,
                         "CHARM_DAEMON_MODE": "true",
                         "CHARM_BOOTSTRAP_SCRIPT": bootstrap_script,
                     },

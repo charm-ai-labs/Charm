@@ -3,12 +3,13 @@ title: Hermes Agent Template
 summary: Get started with a self-improving Hermes agent running as a daemon on Charm.
 ---
 
-The Hermes Agent template creates a ready-to-publish agent powered by [Nous Research Hermes Agent](https://github.com/NousResearch/hermes-agent). It runs as a daemon with persistent memory, self-improving skills, and cross-session recall.
+The Hermes Agent template creates a starter project powered by [Nous Research Hermes Agent](https://github.com/NousResearch/hermes-agent). It runs as a daemon with persistent memory, self-improving skills, and cross-session recall.
 
 ## Create
 
 ```bash
 charm init my-hermes-agent --template hermes-agent
+cd my-hermes-agent
 ```
 
 ## What You Get
@@ -31,11 +32,17 @@ my-hermes-agent/
 
 ## Configuration
 
-Set your API key before running:
+Review the downloaded files, then install the adapter into your CLI environment.
 
 ```bash
-export OPENROUTER_API_KEY="sk-or-..."
+python -m pip install -r requirements.txt
+charm validate .
 ```
+
+Set `OPENROUTER_API_KEY` through your local environment or the runtime secret store.
+Only its name belongs in the manifest. To run inference locally, install a compatible
+Hermes runtime providing `run_agent.AIAgent`. The adapter package alone is insufficient.
+A successful validation checks the entry point without executing the factory.
 
 ### Changing the model
 
@@ -43,7 +50,7 @@ The template uses a factory function in `src/main.py` to instantiate the agent *
 You can edit the `create_agent` function in `src/main.py` to change parameters, or set the environment variable:
 
 ```bash
-export CHARM_HERMES_MODEL="anthropic/claude-sonnet-4-20250514"
+export CHARM_HERMES_MODEL="anthropic/claude-sonnet-4-6"
 ```
 
 ### Key charm.yaml fields
@@ -53,27 +60,39 @@ runtime:
   adapter:
     type: "hermes"
     entry_point: "src.main:agent"
+    environment_variables:
+      models: [OPENROUTER_API_KEY]
   lifecycle: "daemon"       # persistent container on Fly.io
   capabilities:
     manages_own_history: true
+    # data_schema: "memory-v1"  # Enable only after two-way compatibility tests.
 ```
 
 ## Run Locally
 
 ```bash
-charm run --input '{"query": "Hello, who are you?"}'
+charm run . --json '{"query": "Hello, who are you?"}'
 ```
 
 ## Publish
 
+Confirm the platform has an [approved Hermes image](/adapters/hermes#runtime-image) and review the data contract below before registering the first release.
+
 ```bash
 charm validate .
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## Why Daemon?
 
-Hermes agents store conversation history, auto-generated skills, and user models in an SQLite database. The `daemon` lifecycle ensures this data persists across interactions by mounting a shared workspace (`CHARM_WORKSPACE_DIR`). Without daemon mode, the database would be lost after each serverless invocation.
+Hermes agents store conversation history, auto-generated skills, and user models in an SQLite database. The `daemon` lifecycle ensures this data persists across interactions by mounting a shared workspace (`CHARM_WORKSPACE_DIR`). Serverless jobs use conversation-scoped storage and only sync changes on successful exit. They do not provide the same shared daemon session.
+
+## Updating Hermes
+
+Before publishing, test both directions with a copy of the SQLite database, memory and generated skills. Declare the same nonempty [data schema identifier](/guides/version-control#persistent-workspaces) on both releases only if each can read and write the other's data. Missing or different identifiers block managed switching. Reverting changes the running version and keeps the workspace. It does not restore an earlier database. Back up persistent data separately before any schema migration.
 
 ## Further Reading
 

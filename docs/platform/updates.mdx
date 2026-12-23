@@ -1,0 +1,53 @@
+---
+title: Update an Agent
+summary: Find available releases, review changes and choose when a version takes effect.
+---
+
+These controls are available on the release preview. They change an Agent in your account. Updating the desktop application itself is a separate operation.
+
+## Find an update
+
+1. Sign in and select the **My Agents** library icon next to the notification bell. Search by name or choose **All agents**, **Available updates** or **Recently updated**. Your first execution creates an installation record. Saving an Agent as a favorite alone does not install it.
+2. In **Available updates**, compare your current version with the offered version. Read the author's release notes. Open the Agent page for the full version history.
+3. Choose **Update** for a compatible release. For **Review update**, check new tools, account access, required inputs, pricing and workspace effects. Choose **Cancel** to keep the current version while it remains eligible.
+4. Check **Recently updated** for version changes. This list includes reversions. An existing conversation may still use a different version from the one installed for new chats.
+
+Confirming a version change does not grant access to a connected account or complete a checkout. Review any separate authorization or payment prompt. If a data migration is required, wait for the publisher's instructions before proceeding.
+
+Clear the search before using **Update all**. The button shows the number of compatible updates it can apply. The count can be smaller than **Available updates**. Busy Agents, paused automatic updates and changes requiring review are skipped. Check the summary for failures and review the remaining items individually. A paused rollout, a private test or a limited rollout can explain why another account sees a different offer.
+
+On the Agent page, the version number shows the installed version. When an update is available, **Update** or **Review update** appears between the number and **Versions & updates**. Open **Versions & updates** to check whether this chat uses a different build or a compatible update is due on the next run. Leaving a test channel does not silently install a lower version. Choose **Versions & updates** beside the version number. The dialog includes your preferences and **Version History** with dates and any notes supplied by the publisher. Select **More** to expand long notes. Click outside the dialog or press Escape to dismiss it when no action is in progress. Use **Rollback** on an eligible older version to review the change. A row without a button is for reference only. Older releases may lack the original verification data needed for a safe switch.
+
+**Needs attention** lists Agents that need a different action. Open the Agent to check whether the version is waiting for platform support, has not been published, was withdrawn, or needs a workspace review. If your test access ended, ask the publisher about access or choose another eligible release.
+
+## Keep a version
+
+Open the Agent and select **Versions & updates** beside its version number. Turn off **Automatic updates** to keep your selection. The version number stays visible. When a release is available, choose **Update** or **Review update** beside **Versions & updates**. A manual update leaves the switch off. Turn it back on to apply eligible updates on your next new chat or task. Until then, you may still see **Update** and can apply the change immediately. After reverting, check that the switch is off. **Saved** appears briefly after a successful change. If a change fails, refresh the status before trying again.
+
+**Beta releases** is a separate preference. Leaving beta changes future offers. Check the current version before assuming you have returned to stable. If needed, [choose an earlier version](/guides/rollback).
+
+## When does the change take effect?
+
+| Activity | What to expect |
+| --- | --- |
+| New task or new chat | Uses the selected version or an eligible automatic update. |
+| Existing chat | Keeps its original version unless you explicitly update that workspace. Start a new chat to try the new version. |
+| Running task | Wait for it to finish before updating. |
+| Resume after Stop | Requests the stopped run's original version. A withdrawn build or incompatible workspace can prevent Resume. |
+| Shared daemon | A restart affects all conversations on that installation. Wait for the service to be ready. |
+
+## If an update fails
+
+- **Daemon workspace needs reconciliation** means Charm could not confirm the machine, account, Agent and storage belong together. Stop retrying and contact support. Avoid deleting or recreating the workspace. Support must verify the original data and its backup before reconnecting it.
+
+- A version that needs personal API keys may remain in history without an install button. Choose a compatible release or run trusted code locally. Web and mini chat do not reuse keys from browser storage.
+- **Refresh status** reads the installation again if the page could not load it.
+- **Review and retry** checks the latest state first. If the update already succeeded, no second change is needed. Otherwise, check **What changes** and confirm the named action, such as **Update** or **Roll Back**. A different target or an active operation can block the retry.
+- If the workspace needs recovery, the outcome is uncertain. Stop retrying and contact support with the Agent, versions, approximate time and conversation identifier. Keep passwords, tokens and private messages out of your report.
+- If the publisher withdrew the version, new executions of that version are blocked. Select an eligible replacement. For ordinary Agents, start a new conversation after switching. For OpenClaw, keep the original conversation open and check **Version History** for **Restore backup**. A different conversation cannot recover that workspace.
+
+## After a change
+
+For an ordinary update, Charm checks the package and execution environment before switching. It does not spend credits to try a task. If the first real run fails, review the error and retry or choose another version. A run failure alone does not restore files or change your version.
+
+New installations require a verified build. An older installation can continue on its original build while it remains eligible. Ask the publisher for a new release when the original package cannot be verified.

@@ -26,3 +26,22 @@ The Store presents interactive input as chat. A greeting such as `hi` checks the
 public repository `nangohq/nango`; a valid `owner/repository` checks that repository.
 Every success reply follows a real tool call and names the repository that was read.
 Provider/session errors still fail the run; input handling never converts them to success.
+
+## Test a release
+
+Use a separate test project for each Agent. Review the code before validation.
+Check that `charm push --help` includes `--draft` and `--release-notes` and
+confirm the target account and Store environment before uploading.
+
+```bash
+charm validate .
+charm auth whoami
+charm push . --dry-run
+charm push . --draft
+```
+
+The preview can write a missing top-level `id`. Keep it for subsequent uploads.
+Increment `persona.version` and update the optional top-level `release_notes`
+for each new build. A plain push can publish immediately. Use Studio to review
+the draft and its tools before expanding access. Test consent, disconnect
+and reconnect on a listed test Agent with a disposable provider account.

@@ -13,11 +13,14 @@ import BaseImageMapping from '/snippets/base-image-mapping.mdx';
 
 <BaseImageMapping />
 
-Agents automatically select the correct base image based on their `adapter.type`, or explicitly override it using `custom_image`:
+Use [custom images](/platform/base-images#custom-images) for local tests.
+Hosted releases require operator approval and a digest-pinned runtime.
 
 ```yaml
 runtime:
-  custom_image: "ghcr.io/your-org/my-custom-image:latest"
+  adapter:
+    type: custom
+    entry_point: src.main:agent
 ```
 
 ## Contribution Requirements
