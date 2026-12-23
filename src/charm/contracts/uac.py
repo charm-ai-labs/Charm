@@ -2,6 +2,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .openclaw_model import DEFAULT_OPENCLAW_MODEL as DEFAULT_OPENCLAW_MODEL
+
 
 class StoreAssets(BaseModel):
     """Visual assets for the Storefront."""
@@ -80,9 +82,6 @@ class SkillConfig(BaseModel):
 # -----------------------------------------------------------------------------
 # [NEW] OpenClaw Specific Configuration
 # -----------------------------------------------------------------------------
-DEFAULT_OPENCLAW_MODEL = "gpt-4o"
-
-
 class OpenClawConfig(BaseModel):
     """
     Configuration specific to the OpenClaw runtime engine.
