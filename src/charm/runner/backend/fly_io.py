@@ -8,7 +8,7 @@ from typing import AsyncGenerator, Optional, Tuple
 
 import aiohttp
 
-from ...contracts.uac import DEFAULT_OPENCLAW_MODEL
+from ...contracts import openclaw_model
 from ...runner.protocol import sse_pack
 from .base import ExecutionBackend, RunConfig
 from .fly_api_client import FlyApiClient, machine_env
@@ -439,33 +439,28 @@ class FlyIoBackend(ExecutionBackend):
                             return
                     # Write openclaw.json so openclaw routes LLM calls through the Charm proxy.
                     # CHARM_LLM_PROXY_BASE and CHARM_LLM_PROXY_KEY are forwarded in xenv.
-                    proxy_base=env.get("CHARM_LLM_PROXY_BASE","").strip()
-                    proxy_key=env.get("CHARM_LLM_PROXY_KEY","").strip()
-                    model_id=env.get("CHARM_LLM_MODEL","").strip() or "__DEFAULT_OPENCLAW_MODEL__"
-                    if proxy_base and proxy_key:
-                        import pathlib
-                        oc_home=os.path.join(os.path.expanduser("~"),".openclaw")
-                        pathlib.Path(oc_home).mkdir(parents=True,exist_ok=True)
-                        oc_cfg={
-                            "agents":{"defaults":{"model":{"primary":"litellm/"+model_id}}},
-                            "models":{"providers":{"litellm":{"baseUrl":proxy_base,"apiKey":proxy_key,"api":"openai-completions","models":[{"id":model_id,"name":model_id}]}}}
-                        }
-                        with open(os.path.join(oc_home,"openclaw.json"),"w") as f:
-                            json.dump(oc_cfg,f)
-                        emit(json.dumps({"type":"status","content":"LLM proxy configured: "+proxy_base}))
-                    else:
-                        emit(json.dumps({"type":"status","content":"Warning: CHARM_LLM_PROXY_BASE not set, LLM calls may fail"}))
+                    proxy_base=xenv.get("CHARM_LLM_PROXY_BASE","").strip()
+                    proxy_key=xenv.get("CHARM_LLM_PROXY_KEY","").strip()
+                    oc_cfg={}
+                    configure_openclaw_model(oc_cfg,xenv.get("CHARM_LLM_MODEL",""),proxy_base,proxy_key,"litellm")
+                    # An isolated config prevents this run from reusing an older job's model or key.
+                    if not proxy_base or not proxy_key:
+                        emit(json.dumps({"type":"status","content":"No model proxy configured"}))
                     cmd=["openclaw","agent","--local","--agent",agent,"--message",msg,"--json"]
                     try:
                         import re as _re
                         # Capture both stdout and stderr: openclaw --json writes output to stderr
-                        with STATE_LOCK:
-                            if self.run_id in CANCELLED:
-                                emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
-                                return
-                            proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,start_new_session=True)
-                            ACTIVE[self.run_id]=proc
-                        stdout_data,stderr_data=proc.communicate()
+                        with tempfile.NamedTemporaryFile(mode="w",suffix=".json") as model_file:
+                            json.dump(oc_cfg,model_file)
+                            model_file.flush()
+                            env["OPENCLAW_CONFIG_PATH"]=model_file.name
+                            with STATE_LOCK:
+                                if self.run_id in CANCELLED:
+                                    emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                    return
+                                proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,start_new_session=True)
+                                ACTIVE[self.run_id]=proc
+                            stdout_data,stderr_data=proc.communicate()
                         with STATE_LOCK:cancelled=self.run_id in CANCELLED
                         if cancelled:
                             emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
@@ -500,7 +495,7 @@ class FlyIoBackend(ExecutionBackend):
 
         from pathlib import Path
         helper = Path(__file__).parent.parent / "workspace_backup.py"
-        daemon_server_py = helper.read_text() + "\n" + daemon_server_py.replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
+        daemon_server_py = helper.read_text() + "\n" + Path(openclaw_model.__file__).read_text() + "\n" + daemon_server_py
         library, startup = daemon_server_py.split('print("[Charm Daemon] Listening', 1)
         packed = base64.b64encode(gzip.compress(library.encode(), mtime=0)).decode()
         daemon_server_py = f'import base64,gzip;exec(gzip.decompress(base64.b64decode("{packed}")))'

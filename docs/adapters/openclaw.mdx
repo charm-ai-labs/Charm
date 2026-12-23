@@ -16,7 +16,8 @@ runtime:
     model: "gpt-6.1-terra"
 ```
 
-Set `runtime.config.model` explicitly. Check that your provider supports the
+The updated SDK defaults to `gpt-6.1-terra` when `runtime.config.model` is
+omitted. Set it explicitly to pin a model. Check that your provider supports the
 model and the tools you need, and review its pricing. A manifest entry alone
 does not grant hosted model access. If your project uses an older model,
 test with a new Agent version before updating existing workspaces.

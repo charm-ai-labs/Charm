@@ -8,7 +8,8 @@ import sys
 import threading
 from typing import Any, Dict, List, Optional
 
-from ..contracts.uac import DEFAULT_OPENCLAW_MODEL, CharmConfig
+from ..contracts.openclaw_model import DEFAULT_OPENCLAW_MODEL, configure_openclaw_model
+from ..contracts.uac import CharmConfig
 from ..core.io import CharmEmitter
 from ..core.logger import logger
 from .base import BaseAdapter
@@ -295,9 +296,6 @@ class CharmOpenClawAdapter(BaseAdapter):
         proxy_key = env.get("CHARM_LLM_PROXY_KEY", "").strip()
 
         raw_model = oc_config.model if oc_config else DEFAULT_OPENCLAW_MODEL
-        # Strip any existing provider prefix to obtain the bare model id
-        model_id = raw_model.split("/", 1)[-1] if "/" in raw_model else raw_model
-
         if not proxy_base or not proxy_key:
             logger.warning(
                 "CHARM_LLM_PROXY_BASE or CHARM_LLM_PROXY_KEY not set — LLM calls may fail"
@@ -326,20 +324,17 @@ class CharmOpenClawAdapter(BaseAdapter):
                 pass  # File absent or JSON5 — start fresh, will be minimal but valid
 
             # Deep-merge our proxy overrides into the base config
-            base_cfg.setdefault("agents", {}).setdefault("defaults", {})["model"] = {
-                "primary": f"openai/{model_id}"
-            }
-            base_cfg.setdefault("models", {}).setdefault("providers", {})["openai"] = {
-                "baseUrl": proxy_base,
-                "apiKey": proxy_key,
-                "models": [{"id": model_id, "name": model_id}],
-            }
+            configure_openclaw_model(base_cfg, raw_model, proxy_base, proxy_key)
 
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(base_cfg, f, indent=2)
-            logger.info(f"✅ openclaw.json patched: model=openai/{model_id} → {proxy_base}")
+            logger.info("OpenClaw model configured")
         except Exception as e:
-            logger.warning(f"Failed to patch openclaw.json: {e}")
+            raise RuntimeError("Cannot configure the selected OpenClaw model") from e
+
+        if not proxy_base or not proxy_key:
+            # Do not overwrite a local operator's auth profile with an empty key.
+            return
 
         # Write auth-profiles.json for the 'main' agent so OpenClaw's per-agent
         # auth store is pre-populated.

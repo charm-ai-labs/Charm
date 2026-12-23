@@ -12,7 +12,7 @@ import yaml
 
 from charm.cli.git import get_repo_info
 from charm.connectors import load_registry
-from charm.contracts.uac import CharmConfig
+from charm.contracts.uac import DEFAULT_OPENCLAW_MODEL, CharmConfig
 
 EXAMPLE = Path(__file__).parents[1] / "examples/interactive-chat-agent"
 
@@ -81,7 +81,7 @@ def test_migrated_chat_preserves_history_and_managed_llm_configuration(monkeypat
         {"role": "assistant", "content": "prior-answer"}]})
     assert result == {"status": "success", "output": "fixture-reply"}
     assert captured["messages"][1:] == ["prior-question", "prior-answer", "next"]
-    assert captured["options"] == {"model": "gpt-6.1-terra", "max_retries": 0}
+    assert captured["options"] == {"model": DEFAULT_OPENCLAW_MODEL, "max_retries": 0}
     assert "Fixture identity" not in capsys.readouterr().out
     assert module.invoke({})["status"] == "error"
 

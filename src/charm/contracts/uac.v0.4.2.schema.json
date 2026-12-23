@@ -211,7 +211,7 @@
           "type": "boolean"
         },
         "model": {
-          "default": "gpt-4o",
+          "default": "gpt-6.1-terra",
           "description": "The LLM model ID to use with the configured provider.",
           "title": "Model",
           "type": "string"

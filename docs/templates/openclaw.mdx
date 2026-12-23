@@ -49,7 +49,9 @@ available models and prices. The template sets an explicit example. Existing
 projects keep their saved choice. Test a model change in a new Agent version.
 The CLI fetches the current registry when you create a project. A template
 update does not rewrite files you already generated. If you omit the model,
-the SDK uses its bundled default, which can differ from the starter.
+the updated SDK defaults to `gpt-6.1-terra`. Older installed SDKs or pinned
+runtime images may use a different default. Set the model explicitly if you
+want to keep it unchanged across upgrades.
 For Terra tool calls, verify [Responses API support](/adapters/openclaw) first.
 OpenClaw cannot use the managed model preview.
 
