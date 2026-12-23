@@ -68,5 +68,12 @@ Every user-facing pull request should include one release label:
 
 Use `release:major`, `release:minor`, or `release:patch` only when the default version bump from the category label is not correct.
 
-The release label check requires exactly one category label on every pull request.
-The label sync workflow creates and updates these labels in GitHub when the workflow runs.
+Select exactly one category when opening a pull request. With GitHub CLI, include
+the label in the create command, for example `gh pr create --label release:fix`.
+The required check reads the current labels and allows up to 30 seconds for
+separate label edits. Missing or conflicting categories fail the check.
+Correcting the labels reruns it automatically.
+
+**Sync Release Labels** maintains the repository's available labels. It runs when
+its definition changes on `main`. To restore missing labels, run it manually from
+Actions on `main`, then select the category on the affected pull request.
