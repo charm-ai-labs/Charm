@@ -50,8 +50,13 @@ The template uses a factory function in `src/main.py` to instantiate the agent *
 You can edit the `create_agent` function in `src/main.py` to change parameters, or set the environment variable:
 
 ```bash
-export CHARM_HERMES_MODEL="anthropic/claude-sonnet-4-6"
+export CHARM_HERMES_MODEL="openai/gpt-6.1-terra"
 ```
+
+This is the [OpenRouter model ID](https://openrouter.ai/openai/gpt-6.1-terra).
+Check access and tool compatibility on that route before starting a daemon.
+The factory uses an explicit model argument first, then `CHARM_HERMES_MODEL`,
+then the starter value. Keep personal keys in local development or private drafts.
 
 ### Key charm.yaml fields
 

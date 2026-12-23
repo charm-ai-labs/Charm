@@ -61,17 +61,36 @@ def test_exclude_env_variants_and_directory_patterns(tmp_path):
         assert set(bundle.getnames()) == {"charm.yaml"}
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """A duplicate YAML field silently overrides an earlier example value."""
+
+    def construct_mapping(self, node, deep=False):
+        result = super().construct_mapping(node, deep=deep)
+        if len(result) != len(node.value):
+            raise ValueError(f"Duplicate mapping key near line {node.start_mark.line + 1}")
+        return result
+
+
+def test_documented_duplicate_entry_points_are_rejected():
+    with pytest.raises(ValueError, match="Duplicate mapping key"):
+        yaml.load("adapter:\n  entry_point: src.main:agent\n  entry_point: ''", Loader=UniqueKeyLoader)
+
+
 def test_documented_manifest_examples_parse():
     checked = set()
     for path in (ROOT / "docs").rglob("*.mdx"):
         for src in re.findall(r"^```(?:yaml|yml)[^\n]*\n([\s\S]*?)^```", path.read_text(), re.M):
-            data = yaml.safe_load(src)
+            data = yaml.load(src, Loader=UniqueKeyLoader)
             if isinstance(data, dict) and {"version", "persona", "runtime"} <= data.keys():
-                CharmConfig.model_validate(data)
+                config = CharmConfig.model_validate(data)
+                if path.name == "manifest.mdx":
+                    assert config.runtime.adapter.entry_point == "src.main:my_crew"
+                    assert not config.runtime.adapter.environment_variables.models
+                    assert not config.runtime.adapter.environment_variables.tools
                 checked.add(path.name)
     assert "manifest.mdx" in checked
     for path in (ROOT / "examples").glob("*/charm.yaml"):
-        data = yaml.safe_load(path.read_text())
+        data = yaml.load(path.read_text(), Loader=UniqueKeyLoader)
         model = CharmConfig.model_validate(data)
         assert model.release_notes and not model.id
         assert "mode" not in data["runtime"]

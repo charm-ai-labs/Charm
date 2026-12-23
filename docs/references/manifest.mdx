@@ -9,7 +9,10 @@ Optional top-level `release_notes` supplies the public changes for the current `
 
 ## Annotated Reference
 
-This is a fully annotated example to understand specific capabilities or customization options.
+This example shows available fields. Choose one adapter and one entry point,
+and keep only the skills and Connector tools your Agent needs. The model in
+`runtime.config` applies to OpenClaw. A CrewAI project configures its model
+in the crew implementation. [Check the protocol and model requirements](/adapters/openclaw) before enabling tools.
 
 ```yaml
 
@@ -126,28 +129,25 @@ runtime:
     entry_point: "src.main:my_crew"
     
     # [Case B] For Custom (Pure Python): Point to a function or class instance.
-    entry_point: "src.my_script:run_pipeline"
+    # entry_point: "src.my_script:run_pipeline"
 
     # [Case C] For OpenClaw: Optional (uses default host if empty)
-    entry_point: ""
+    # entry_point: ""
     
     # --------------------------------------------------------------
-    # SECURE ENV VARS: List keys your agent needs.
-    # DO NOT put values here. The Runner injects them securely.
+    # For local development or private drafts, list only variable names.
+    # Public hosted releases require empty personal key lists.
     # --------------------------------------------------------------
     environment_variables:
-      models:
-        - "OPENAI_API_KEY"
-      tools:
-        - "SERPER_API_KEY"
+      models: []  # Local example ["OPENAI_API_KEY"]
+      tools: []   # Local example ["SERPER_API_KEY"]
 
   # --------------------------------------------------------------
   # ENGINE CONFIG: For OpenClaw or specific engines
   # --------------------------------------------------------------
   config:
     system_prompt: "You are an expert researcher."
-    model: "gpt-4o-mini"  # Example for a configured provider. Pin your exact available model.
-    temperature: 0.0
+    model: "gpt-6.1-terra"  # Check availability and pricing before choosing a model.
     auto_install_dependencies: true
 
   # --------------------------------------------------------------

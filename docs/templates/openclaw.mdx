@@ -22,6 +22,7 @@ runtime:
   adapter:
     type: "openclaw"
   config:
+    model: "gpt-6.1-terra"
     system_prompt: "Help the user organize their workspace."
   lifecycle: serverless
 ```
@@ -40,6 +41,17 @@ charm init openclaw-agent --template openclaw
 cd openclaw-agent
 charm validate .
 ```
+
+## Choosing a model
+
+Check `runtime.config.model` in the generated `charm.yaml` against your provider's
+available models and prices. The template sets an explicit example. Existing
+projects keep their saved choice. Test a model change in a new Agent version.
+The CLI fetches the current registry when you create a project. A template
+update does not rewrite files you already generated. If you omit the model,
+the SDK uses its bundled default, which can differ from the starter.
+For Terra tool calls, verify [Responses API support](/adapters/openclaw) first.
+OpenClaw cannot use the managed model preview.
 
 ## Publishing Checklist
 

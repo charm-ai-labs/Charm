@@ -6,7 +6,7 @@
 
 - Document private draft uploads for projects with personal key declarations and the Store restrictions on publishing, purchase and version changes.
 
-- Keep the existing OpenClaw fallback consistent in the adapter, runtime scripts and schema. New examples pin an explicit model. A model name does not grant hosted access or authorize charges.
+- Keep the existing OpenClaw fallback consistent in the adapter, runtime scripts and schema. New OpenClaw examples select `gpt-6.1-terra` explicitly. Hermes examples use the OpenRouter ID `openai/gpt-6.1-terra`. The interactive chat example uses `gpt-6.1-terra` with no custom sampling or automatic retries. Review provider availability and pricing before migrating an existing project. A model name does not grant hosted access or authorize charges.
 
 - Support streaming, function declarations and reasoning effort on approved managed test routes. An incomplete stream raises an error without retrying.
 

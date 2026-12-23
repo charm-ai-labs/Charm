@@ -6,8 +6,13 @@ token access with one declared `google__get-userinfo` operation. It requests
 basic identity/profile scopes, not Gmail access.
 
 For local testing, supply `OPENAI_API_KEY` through your environment and confirm
-that your provider offers `gpt-4o-mini`. Never include a key in the bundle.
-Model access on hosted deployments requires separate approval.
+that your provider offers `gpt-6.1-terra`. Check pricing before sending requests.
+Never include a key in the bundle. This example declares a personal model key,
+so use it locally or upload a private draft. A public hosted release requires a
+separately approved model integration and a new build without personal keys.
+The application calls Google through its scoped Connector before sending a
+text request. The model receives no tool definitions. Direct Terra tool calls
+would require the Responses API.
 
 Use an SDK/platform containing Google Connector 1.0.1. Provider credentials stay
 in Nango; the Agent receives only its short-lived run-bound MCP session. No

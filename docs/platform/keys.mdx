@@ -11,7 +11,7 @@ Declare only the names your agent needs. Keep values in the runtime secret store
 runtime:
   adapter:
     type: custom
-    entry_point: "python main.py"
+    entry_point: "src.main:agent"
     environment_variables:
       models: [OPENAI_API_KEY]
       tools: [SERPER_API_KEY]
@@ -30,11 +30,11 @@ runtime:
   lifecycle: serverless
   adapter:
     type: custom
-    entry_point: "python main.py"
-  managed_model: small
+    entry_point: "src.main:agent"
+  managed_model: "gpt-6.1-terra"
 ```
 
-Replace `small` with the exact approved alias. A model in a provider catalog alone grants no access. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
+This example does not enable the model. Use the exact alias approved for your test. The pilot uses Chat Completions. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tool calls. Do not request Terra tool calls through this pilot. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
 
 ```python
 from uuid import uuid4
@@ -44,7 +44,8 @@ operation = uuid4()
 result = complete(
     [{"role": "user", "content": "Reply with the word ready."}],
     operation=operation,
-    max_tokens=16,
+    max_tokens=512,
+    reasoning_effort="low",
 )
 print(result["choices"][0]["message"]["content"])
 ```
@@ -60,7 +61,8 @@ from charm.managed import stream
 for chunk in stream(
     [{"role": "user", "content": "Reply with one short greeting."}],
     operation=uuid4(),
-    max_tokens=64,
+    max_tokens=512,
+    reasoning_effort="low",
 ):
     for choice in chunk["choices"]:
         print(choice["delta"].get("content") or "", end="")

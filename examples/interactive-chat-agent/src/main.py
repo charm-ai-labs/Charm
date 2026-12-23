@@ -62,7 +62,7 @@ def invoke(inputs: dict) -> dict:
             messages.append(AIMessage(content=content))
     messages.append(HumanMessage(content=message))
     # The local operator supplies the declared OPENAI_API_KEY.
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, max_retries=0)
+    llm = ChatOpenAI(model="gpt-6.1-terra", max_retries=0)
     response = llm.invoke(messages)
     # Do not write account context, conversation content or credentials to logs.
     print(f"[ChatAgent] turns={len(history)} reply_complete=true")
