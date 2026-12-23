@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import gzip
 import logging
 import os
 import textwrap
@@ -21,6 +22,31 @@ MACHINE_HEALTH_POLL_INTERVAL = 3
 MACHINE_HEALTH_MAX_ATTEMPTS = 40  # 40 × 3s = 120s — bootstrap + image pull can exceed 60s on first boot
 MACHINE_TRANSITIONAL_STATES = ("stopping", "restarting", "replacing")
 DAEMON_AGENT_PORT = 8000
+
+
+def _matches_workspace(machine: Optional[dict], machine_id: str, volume_id: Optional[str], agent_id: str, user_id: str) -> bool:
+    """Never act on a stale database mapping after a machine or volume replacement."""
+    if not machine or not machine_id or machine.get("id") != machine_id or not volume_id or not user_id or not agent_id:
+        return False
+    config = machine.get("config")
+    if not isinstance(config, dict):
+        return False
+    owner = config.get("env")
+    mounts = config.get("mounts")
+    return (
+        isinstance(owner, dict)
+        and owner.get("CHARM_USER_ID") == user_id and owner.get("CHARM_AGENT_ID") == agent_id
+        and isinstance(mounts, list) and len(mounts) == 1 and isinstance(mounts[0], dict)
+        and mounts[0].get("path") == "/workspace" and mounts[0].get("volume") == volume_id
+    )
+
+
+def _matches_image(machine: dict, image: str) -> bool:
+    """Fly may normalize a reference. Prefer the reported digest when available."""
+    digest = (machine.get("image_ref") or {}).get("digest")
+    if digest and "@sha256:" in image:
+        return digest == image.rsplit("@", 1)[1]
+    return machine.get("config", {}).get("image") == image
 
 
 class FlyIoBackend(ExecutionBackend):
@@ -53,19 +79,21 @@ class FlyIoBackend(ExecutionBackend):
                 .maybe_single()
                 .execute()
             )
-            if result.data:
+            if result and result.data:
+                if not result.data.get("fly_machine_id") or not result.data.get("fly_volume_id"):
+                    raise ValueError("Incomplete daemon record")
                 return (
                     result.data.get("fly_machine_id"),
                     result.data.get("fly_volume_id"),
                     result.data.get("status"),
                 )
         except Exception as e:
-            logger.warning("Failed to load daemon record: %s", e)
+            raise RuntimeError("Cannot verify daemon record") from e
         return None, None, None
 
     def _save_daemon_record(self, supabase_client, agent_id: str, user_id: str, machine_id: str, volume_id: Optional[str]):
         try:
-            supabase_client.table("daemon_machines").upsert(
+            supabase_client.table("daemon_machines").insert(
                 {
                     "agent_id": agent_id,
                     "user_id": user_id,
@@ -75,7 +103,7 @@ class FlyIoBackend(ExecutionBackend):
                 }
             ).execute()
         except Exception as e:
-            logger.error("Failed to persist daemon record: %s", e)
+            raise RuntimeError("Cannot confirm new daemon record") from e
 
     def _generate_bootstrap_script(self) -> str:
         """Return a base64-encoded bootstrap bash script.
@@ -139,52 +167,6 @@ class FlyIoBackend(ExecutionBackend):
                     return os.path.isdir(oc) and bool(os.listdir(oc))
                 except Exception:
                     return False
-            def _clear_openclaw_home():
-                import shutil
-                oc=_openclaw_home()
-                if not os.path.isdir(oc):
-                    return
-                for name in os.listdir(oc):
-                    pth=os.path.join(oc,name)
-                    if os.path.isdir(pth):
-                        shutil.rmtree(pth,ignore_errors=True)
-                    else:
-                        try:os.remove(pth)
-                        except Exception:pass
-            def _apply_snapshot_restore(tf,ws):
-                import shutil,tempfile
-                names=tf.getnames()
-                prefixed=any(n.startswith("workspace/") or n.startswith("openclaw/") for n in names)
-                if not prefixed:
-                    tf.extractall(ws)
-                    return
-                oc=_openclaw_home()
-                os.makedirs(oc,exist_ok=True)
-                _clear_openclaw_home()
-                with tempfile.TemporaryDirectory() as tmp:
-                    tf.extractall(tmp)
-                    wsrc=os.path.join(tmp,"workspace")
-                    if os.path.isdir(wsrc):
-                        for name in os.listdir(wsrc):
-                            src=os.path.join(wsrc,name)
-                            dst=os.path.join(ws,name)
-                            if os.path.isdir(src):
-                                if os.path.exists(dst):
-                                    shutil.rmtree(dst,ignore_errors=True)
-                                shutil.copytree(src,dst)
-                            else:
-                                shutil.copy2(src,dst)
-                    osrc=os.path.join(tmp,"openclaw")
-                    if os.path.isdir(osrc):
-                        for name in os.listdir(osrc):
-                            src=os.path.join(osrc,name)
-                            dst=os.path.join(oc,name)
-                            if os.path.isdir(src):
-                                if os.path.exists(dst):
-                                    shutil.rmtree(dst,ignore_errors=True)
-                                shutil.copytree(src,dst)
-                            else:
-                                shutil.copy2(src,dst)
             class H(BaseHTTPRequestHandler):
                 def log_message(self,*a):pass
                 def do_GET(self):
@@ -246,8 +228,34 @@ class FlyIoBackend(ExecutionBackend):
                                 REGISTERED.discard(rid)
                                 CANCELLED.discard(rid)
                 def _handle_post(self):
+                    if self.path=="/release":
+                        if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
+                            self.send_error(401)
+                            return
+                        try:
+                            import io,tarfile,urllib.request,yaml
+                            n=int(self.headers.get("Content-Length",0))
+                            if n<=0 or n>16384:raise ValueError()
+                            probe=json.loads(self.rfile.read(n))
+                            ws=Path(probe["workspace"])
+                            if not ws.is_dir() or ws.is_symlink():raise ValueError()
+                            result={"boot":os.getenv("CHARM_RELEASE_BOOT"),"state":persistent_state(ws,probe["adapter"])}
+                            if probe.get("bundle_url"):
+                                with urllib.request.urlopen(probe["bundle_url"],timeout=60) as response:
+                                    payload=response.read(100*1024*1024+1)
+                                result.update(verify_loaded_bundle(ws,payload,probe["adapter"],yaml.safe_load))
+                            data=json.dumps(result).encode()
+                        except Exception:
+                            self.send_error(409)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type","application/json")
+                        self.send_header("Content-Length",str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
                     if self.path=="/restore":
-                        if SECRET and self.headers.get("X-Daemon-Secret")!=SECRET:
+                        if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
                             self.send_response(401)
                             self.end_headers()
                             return
@@ -274,31 +282,27 @@ class FlyIoBackend(ExecutionBackend):
                             except Exception:pass
                         import shutil,tarfile
                         emit(json.dumps({"type":"status","content":"Restoring workspace from snapshot..."}))
-                        os.makedirs(ws,exist_ok=True)
-                        for name in os.listdir(ws):
-                            if name==".snapshots":continue
-                            pth=os.path.join(ws,name)
-                            if os.path.isdir(pth):shutil.rmtree(pth,ignore_errors=True)
-                            else:
-                                try:os.remove(pth)
-                                except Exception:pass
-                        _clear_openclaw_home()
                         resolved=_resolve_snapshot_archive(snap_path,snap_url,snap_paths_json)
                         if resolved:
-                            with tarfile.open(resolved,"r:gz") as tf:
-                                _apply_snapshot_restore(tf,ws)
+                            expected=p.get("digest") or p.get("env",{}).get("CHARM_BACKUP_DIGEST")
+                            try:
+                                restore_backup(ws,resolved,expected)
+                            except Exception:
+                                emit(json.dumps({"type":"error","content":"Backup verification or restore failed"}))
+                                return
                             emit(json.dumps({"type":"status","content":"Workspace restored successfully."}))
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
                         else:
-                            emit(json.dumps({"type":"error","content":"Snapshot not found: "+snap_path}))
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Snapshot not found"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
                         return
                     if self.path!="/job":
                         self.send_response(404)
                         self.end_headers()
                         return
-                    if SECRET and self.headers.get("X-Daemon-Secret")!=SECRET:
+                    if not SECRET or self.headers.get("X-Daemon-Secret")!=SECRET:
                         self.send_response(401)
                         self.end_headers()
                         return
@@ -332,24 +336,20 @@ class FlyIoBackend(ExecutionBackend):
                             except Exception:pass
                         import shutil,tarfile
                         emit(json.dumps({"type":"status","content":"Restoring workspace from snapshot..."}))
-                        os.makedirs(ws,exist_ok=True)
-                        for name in os.listdir(ws):
-                            if name==".snapshots":continue
-                            pth=os.path.join(ws,name)
-                            if os.path.isdir(pth):shutil.rmtree(pth,ignore_errors=True)
-                            else:
-                                try:os.remove(pth)
-                                except Exception:pass
-                        _clear_openclaw_home()
                         resolved=_resolve_snapshot_archive(snap_path,snap_url,snap_paths_json)
                         if resolved:
-                            with tarfile.open(resolved,"r:gz") as tf:
-                                _apply_snapshot_restore(tf,ws)
+                            expected=p.get("digest") or p.get("env",{}).get("CHARM_BACKUP_DIGEST")
+                            try:
+                                restore_backup(ws,resolved,expected)
+                            except Exception:
+                                emit(json.dumps({"type":"error","content":"Backup verification or restore failed"}))
+                                return
                             emit(json.dumps({"type":"status","content":"Workspace restored successfully."}))
                             emit(json.dumps({"type":"final","content":"ROLLBACK_RESTORE_COMPLETE"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
                         else:
-                            emit(json.dumps({"type":"error","content":"Snapshot not found: "+snap_path}))
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Snapshot not found"}))
                             emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
                         return
                     self.send_response(200)
@@ -362,16 +362,23 @@ class FlyIoBackend(ExecutionBackend):
                             self.wfile.write(("data: "+d+"\n\n").encode())
                             self.wfile.flush()
                         except Exception:pass
+                    adapter=xenv.get("CHARM_RUNTIME_ADAPTER","openclaw")
+                    # Only the OpenClaw assets live in the persistent workspace.
+                    # Other runtimes load the exact registered bundle on each job.
                     marker=os.path.join(ws,".charm_installed")
-                    if burl and not os.path.isfile(marker):
+                    if adapter=='openclaw' and burl and not os.path.isfile(marker) and not xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION"):
                         emit(json.dumps({"type":"status","content":"Installing agent bundle..."}))
                         try:
                             import urllib.request,tarfile,io
                             os.makedirs(ws,exist_ok=True)
                             with urllib.request.urlopen(burl,timeout=60) as r:
                                 data=r.read()
+                            if hashlib.sha256(data).hexdigest()!=xenv.get("CHARM_BUNDLE_SHA256"):
+                                raise ValueError("Bundle digest mismatch")
                             with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
-                                t.extractall(ws)
+                                if any(not (entry.isfile() or entry.isdir()) or ".snapshots" in Path(entry.name).parts for entry in t.getmembers()):
+                                    raise ValueError("Invalid archive")
+                                t.extractall(ws,filter="data")
                             open(marker,"w").close()
                             emit(json.dumps({"type":"status","content":"Agent bundle ready."}))
                         except Exception as e:
@@ -380,42 +387,56 @@ class FlyIoBackend(ExecutionBackend):
                     base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL","CHARM_NANGO_SESSION_TOKEN"}}
                     env={**base_env,**xenv,"CHARM_WORKSPACE_DIR":ws}
                     for key in list(env):
-                        if key.startswith("NANGO_"):env.pop(key,None)
+                        if key.startswith("NANGO_") or key in {"CHARM_INTERNAL_SECRET","RUNNER_DAEMON_SECRET","CHARM_BOOTSTRAP_SCRIPT","CHARM_BUNDLE_SUPABASE_URL"}:env.pop(key,None)
+                    if adapter!="openclaw":
+                        try:
+                            import urllib.request,tarfile,io,sys
+                            with urllib.request.urlopen(burl,timeout=60) as r:
+                                data=r.read()
+                            if hashlib.sha256(data).hexdigest()!=xenv.get("CHARM_BUNDLE_SHA256"):
+                                raise ValueError("Bundle digest mismatch")
+                            os.makedirs(ws,exist_ok=True)
+                            with tempfile.TemporaryDirectory() as project:
+                                with tarfile.open(fileobj=io.BytesIO(data),mode="r:gz") as t:
+                                    if any(not (e.isfile() or e.isdir()) for e in t):
+                                        raise ValueError("Invalid bundle")
+                                    t.extractall(project,filter="data")
+                                code="from charm.core.loader import CharmLoader;import sys,json;obj=CharmLoader.load('.');res=obj.invoke(json.load(sys.stdin));print('RESULT '+json.dumps(res))"
+                                with STATE_LOCK:
+                                    if self.run_id in CANCELLED:
+                                        emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                        return
+                                    proc=subprocess.Popen([sys.executable,"-c",code],cwd=project,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+                                    ACTIVE[self.run_id]=proc
+                                stdout,_=proc.communicate(json.dumps(p["input"]).encode())
+                                with STATE_LOCK:cancelled=self.run_id in CANCELLED
+                                if cancelled:
+                                    emit(json.dumps({"type":"cancelled","content":{"run_id":self.run_id}}))
+                                    return
+                                result=json.loads(stdout.decode().splitlines()[-1].removeprefix("RESULT "))
+                                if proc.returncode or result.get("status")!="success":
+                                    raise RuntimeError("Agent execution failed")
+                                emit(json.dumps({"type":"final","content":result["output"]}))
+                                emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
+                        except Exception:
+                            emit(json.dumps({"type":"error","content":"Daemon bundle or execution failed"}))
+                            emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
+                        return
                     upgrade_snap_ver=xenv.get("CHARM_UPGRADE_SNAPSHOT_VERSION","")
                     if upgrade_snap_ver:
-                        import tarfile as _tarfile
-                        snap_dir=os.path.join(ws,".snapshots")
-                        os.makedirs(snap_dir,exist_ok=True)
-                        snap_archive=os.path.join(snap_dir,upgrade_snap_ver+".tar.gz")
-                        oc_home=_openclaw_home()
-                        if os.path.isfile(snap_archive):
-                            emit(json.dumps({"type":"status","content":"Workspace snapshot saved."}))
-                        elif _snapshot_has_state(ws):
-                            emit(json.dumps({"type":"status","content":"Creating workspace snapshot..."}))
-                            try:
-                                with _tarfile.open(snap_archive,"w:gz") as tf:
-                                    try:
-                                        for name in os.listdir(ws):
-                                            if name==".snapshots":
-                                                continue
-                                            path=os.path.join(ws,name)
-                                            tf.add(path,arcname="workspace/"+name)
-                                    except Exception:
-                                        pass
-                                    if os.path.isdir(oc_home):
-                                        try:
-                                            for name in os.listdir(oc_home):
-                                                path=os.path.join(oc_home,name)
-                                                tf.add(path,arcname="openclaw/"+name)
-                                        except Exception:
-                                            pass
-                                emit(json.dumps({"type":"status","content":"Workspace snapshot saved."}))
-                            except Exception as e:
-                                emit(json.dumps({"type":"error","content":"Snapshot creation failed: "+str(e)}))
-                                emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":1}}))
-                                return
-                        else:
-                            emit(json.dumps({"type":"status","content":"Workspace empty — snapshot skipped."}))
+                        try:
+                            digest=apply_workspace_update(ws,upgrade_snap_ver,xenv["CHARM_UPGRADE_PLAN"])
+                            emit(json.dumps({"type":"status","content":"Snapshot verified: "+digest}))
+                            emit(json.dumps({"type":"final","content":"UPGRADE_COMPLETE: verified"}))
+                            emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":0}}))
+                            return
+                        except ValueError:
+                            emit(json.dumps({"type":"status","content":"Workspace unchanged"}))
+                            emit(json.dumps({"type":"error","content":"Conflicting or unverifiable workspace"}))
+                            return
+                        except Exception:
+                            emit(json.dumps({"type":"error","content":"Backup failed"}))
+                            return
                     # Write openclaw.json so openclaw routes LLM calls through the Charm proxy.
                     # CHARM_LLM_PROXY_BASE and CHARM_LLM_PROXY_KEY are forwarded in xenv.
                     proxy_base=env.get("CHARM_LLM_PROXY_BASE","").strip()
@@ -475,8 +496,15 @@ class FlyIoBackend(ExecutionBackend):
                         emit(json.dumps({"type":"error","content":str(e)}))
             print("[Charm Daemon] Listening on :8000",flush=True)
             ThreadingHTTPServer(("0.0.0.0",8000),H).serve_forever()
-        """).strip().replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
+        """).strip()
 
+        from pathlib import Path
+        helper = Path(__file__).parent.parent / "workspace_backup.py"
+        daemon_server_py = helper.read_text() + "\n" + daemon_server_py.replace("__DEFAULT_OPENCLAW_MODEL__", DEFAULT_OPENCLAW_MODEL)
+        library, startup = daemon_server_py.split('print("[Charm Daemon] Listening', 1)
+        packed = base64.b64encode(gzip.compress(library.encode(), mtime=0)).decode()
+        daemon_server_py = f'import base64,gzip;exec(gzip.decompress(base64.b64decode("{packed}")))'
+        daemon_server_py += '\nprint("[Charm Daemon] Listening' + startup
         bash_script = (
             "#!/bin/bash\nset -e\nmkdir -p /workspace\n"
             "cat > /tmp/cd.py << 'PYEOF'\n"
@@ -491,13 +519,19 @@ class FlyIoBackend(ExecutionBackend):
             return {"available": False, "error": "Fly.io not configured"}
         api = self.api
 
-        machine_id, volume_id, db_status = self._load_daemon_record(supabase_client, agent_id, user_id)
+        try:
+            machine_id, volume_id, db_status = self._load_daemon_record(supabase_client, agent_id, user_id)
+        except RuntimeError:
+            return {"available": False, "error": "Cannot verify daemon record"}
         if not machine_id:
             return {"available": True, "exists": False, "status": "not_created"}
 
         try:
             async with aiohttp.ClientSession() as session:
-                state = await api.get_machine_state(session, machine_id)
+                machine = await api.get_machine(session, machine_id)
+                if not machine or not _matches_workspace(machine, machine_id, volume_id, agent_id, user_id):
+                    return {"available": False, "error": "Daemon workspace needs reconciliation"}
+                state = machine.get("state")
                 return {
                     "available": True,
                     "exists": True,
@@ -511,7 +545,7 @@ class FlyIoBackend(ExecutionBackend):
             return {"available": True, "exists": True, "error": str(e)}
 
     async def control_machine(
-        self, supabase_client, agent_id: str, user_id: str, action: str
+        self, supabase_client, agent_id: str, user_id: str, action: str, *, expected_machine_id: Optional[str] = None
     ) -> dict:
         """
         Control daemon machine: pause, restart, terminate.
@@ -521,41 +555,58 @@ class FlyIoBackend(ExecutionBackend):
             return {"success": False, "error": "Fly.io not configured"}
         api = self.api
 
-        machine_id, volume_id, db_status = self._load_daemon_record(supabase_client, agent_id, user_id)
+        try:
+            machine_id, volume_id, db_status = self._load_daemon_record(supabase_client, agent_id, user_id)
+        except RuntimeError:
+            return {"success": False, "error": "Cannot verify daemon record"}
+        if expected_machine_id is not None and (machine_id != expected_machine_id or db_status not in ("running", "started")):
+            return {"success": False, "error": "Daemon record changed"}
         if not machine_id:
             return {"success": False, "error": "Machine not found, run agent first to create daemon"}
 
         try:
             async with aiohttp.ClientSession() as session:
+                machine = await api.get_machine(session, machine_id)
+                if not machine or not _matches_workspace(machine, machine_id, volume_id, agent_id, user_id):
+                    return {"success": False, "error": "Daemon workspace needs reconciliation"}
+
+                def tracked(query):
+                    if db_status is not None:
+                        query = query.eq("status", db_status)
+                    return (query.eq("agent_id", agent_id).eq("user_id", user_id)
+                            .eq("fly_machine_id", machine_id).eq("fly_volume_id", volume_id).execute())
+
                 if action == "pause":
-                    stopped = await api.stop_machine(session, machine_id)
-                    if stopped:
-                        import asyncio
+                    stopped = machine.get("state") in ("stopped", "suspended", "created")
+                    if not stopped and await api.stop_machine(session, machine_id):
                         for _ in range(10):
                             await asyncio.sleep(3)
                             state = await api.get_machine_state(session, machine_id)
                             if state == "stopped":
+                                stopped = True
                                 break
                     if stopped:
-                        supabase_client.table("daemon_machines").update(
-                            {"status": "paused", "updated_at": "now()"}
-                        ).eq("agent_id", agent_id).eq("user_id", user_id).execute()
+                        stopped = bool(tracked(supabase_client.table("daemon_machines").update(
+                            {"status": "stopped" if expected_machine_id is not None else "paused", "updated_at": "now()"}
+                        )).data)
                     return {"success": stopped, "action": "paused"}
 
                 elif action == "restart":
-                    current_state = await api.get_machine_state(session, machine_id)
+                    current_state = machine.get("state")
                     if current_state == "started":
                         restarted = await api.restart_machine(session, machine_id)
-                    else:
+                    elif current_state in ("stopped", "suspended", "created"):
                         restarted, _ = await self._bring_machine_to_started(session, machine_id)
+                    else:
+                        return {"success": False, "error": "Machine state not ready for restart"}
                     if restarted:
-                        supabase_client.table("daemon_machines").update(
+                        restarted = bool(tracked(supabase_client.table("daemon_machines").update(
                             {"status": "running", "updated_at": "now()"}
-                        ).eq("agent_id", agent_id).eq("user_id", user_id).execute()
+                        )).data)
                     return {"success": restarted, "action": "restarted"}
 
                 elif action == "terminate":
-                    current_state = await api.get_machine_state(session, machine_id)
+                    current_state = machine.get("state")
                     if current_state != "stopped":
                         return {
                             "success": False,
@@ -567,16 +618,18 @@ class FlyIoBackend(ExecutionBackend):
                         if volume_id and self.app_name:
                             deleted_vol = await api.delete_volume(session, volume_id)
                             logger.info(f"Volume deletion: {deleted_vol}")
+                            if not deleted_vol:
+                                return {"success": False, "error": "Volume cleanup needs reconciliation"}
                         # Remove from tracking table
-                        supabase_client.table("daemon_machines").delete().eq("agent_id", agent_id).eq("user_id", user_id).execute()
+                        deleted = bool(tracked(supabase_client.table("daemon_machines").delete()).data)
                     return {"success": deleted, "action": "terminated"}
 
                 else:
                     return {"success": False, "error": f"Unknown action: {action}"}
 
         except Exception as e:
-            logger.error(f"Error controlling machine ({action}): %s", e)
-            return {"success": False, "error": str(e)}
+            logger.error("Error controlling machine (%s): %s", action, type(e).__name__)
+            return {"success": False, "error": "Cannot confirm daemon action"}
 
     async def _wait_for_started(self, session: aiohttp.ClientSession, machine_id: str) -> bool:
         if not self.api:
@@ -761,12 +814,20 @@ class FlyIoBackend(ExecutionBackend):
 
         if config.supabase_client:
             user_id = config.env_vars.get("CHARM_USER_ID", "local")
-            machine_id, volume_id, _ = self._load_daemon_record(config.supabase_client, config.agent_id, user_id)
+            try:
+                machine_id, volume_id, _ = self._load_daemon_record(config.supabase_client, config.agent_id, user_id)
+            except RuntimeError:
+                yield sse_pack("error", "Could not verify daemon record. Please retry.")
+                return
             logger.info("[Fly.io] Loaded daemon record: machine=%s volume=%s", machine_id, volume_id)
 
         async with aiohttp.ClientSession() as session:
             if machine_id:
-                state = await self.api.get_machine_state(session, machine_id)
+                machine = await self.api.get_machine(session, machine_id)
+                if not machine or not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id):
+                    yield sse_pack("error", "Daemon workspace needs reconciliation")
+                    return
+                state = machine.get("state")
                 logger.info("[Fly.io] Existing machine %s is in state: %s", machine_id, state)
 
                 if state == "started":
@@ -790,11 +851,14 @@ class FlyIoBackend(ExecutionBackend):
                         yield sse_pack("error", f"Daemon machine did not reach started state in time: {start_err}")
                         return
                 else:
-                    # Machine is truly gone (destroyed/unknown) — clear and re-provision
-                    logger.warning("[Fly.io] Machine %s is %s, re-provisioning.", machine_id, state)
-                    machine_id = None
+                    # Unknown state is not proof that a tracked workspace can be replaced.
+                    yield sse_pack("error", "Cannot confirm daemon state. Please retry.")
+                    return
 
             if not machine_id:
+                if config.env_vars.get("CHARM_UPGRADE_SNAPSHOT_VERSION") or config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH"):
+                    yield sse_pack("error", "No existing daemon workspace to migrate")
+                    return
                 if not volume_id:
                     yield sse_pack("status", "Allocating persistent storage volume...")
                     volume_id, vol_err = await self.api.create_volume(session, config.agent_id, user_id)
@@ -811,7 +875,11 @@ class FlyIoBackend(ExecutionBackend):
 
                 if config.supabase_client:
                     user_id = config.env_vars.get("CHARM_USER_ID", "local")
-                    self._save_daemon_record(config.supabase_client, config.agent_id, user_id, machine_id, volume_id)
+                    try:
+                        self._save_daemon_record(config.supabase_client, config.agent_id, user_id, machine_id, volume_id)
+                    except RuntimeError:
+                        yield sse_pack("error", "Daemon registration needs reconciliation")
+                        return
 
                 yield sse_pack("status", "Waiting for daemon machine to boot...")
                 if not await self._wait_for_started(session, machine_id):
@@ -827,14 +895,21 @@ class FlyIoBackend(ExecutionBackend):
 
             legacy_credentials = False
             outdated_handler = False
+            machine = await self.api.get_machine(session, machine_id)
+            if not machine or not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id):
+                yield sse_pack("error", "Daemon workspace needs reconciliation")
+                return
+            if config.image and "@sha256:" in config.image and not _matches_image(machine, config.image):
+                yield sse_pack("error", "Daemon image requires a verified release change")
+                return
             if not machine_just_provisioned:
-                machine = await self.api.get_machine(session, machine_id)
-                if not machine or not isinstance(machine.get("config"), dict):
-                    yield sse_pack("error", "Could not verify daemon configuration. Please retry.")
-                    return
                 persisted = machine["config"].get("env") or {}
                 legacy_credentials = len(machine_env(persisted)) != len(persisted)
-                outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script()
+                desired = config.env_vars.get("CHARM_INTERNAL_SECRET")
+                current = persisted.get("RUNNER_DAEMON_SECRET") or persisted.get("CHARM_INTERNAL_SECRET")
+                outdated_handler = persisted.get("CHARM_BOOTSTRAP_SCRIPT") != self._generate_bootstrap_script() or bool(
+                    desired and (current != desired or persisted.get("CHARM_INTERNAL_SECRET", desired) != desired)
+                )
 
             needs_handler_refresh = bool(
                 legacy_credentials
@@ -866,6 +941,10 @@ class FlyIoBackend(ExecutionBackend):
                         refresh_err,
                     )
                     yield sse_pack("error", f"Failed to refresh daemon handler: {refresh_err}")
+                    return
+                machine = await self.api.get_machine(session, machine_id)
+                if not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id):
+                    yield sse_pack("error", "Daemon workspace needs reconciliation")
                     return
 
             # Dispatch the job and stream results back
@@ -925,6 +1004,7 @@ class FlyIoBackend(ExecutionBackend):
 
         payload = {
             "workspace": config.env_vars.get("CHARM_WORKSPACE_DIR", "/workspace/agent_code"),
+            "digest": config.env_vars.get("CHARM_BACKUP_DIGEST"),
             "snapshot_path": config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH", ""),
         }
         job_timeout = aiohttp.ClientTimeout(total=config.timeout_seconds or 120)
@@ -967,6 +1047,49 @@ class FlyIoBackend(ExecutionBackend):
 
             async for event in _stream_restore_events(resp):
                 yield event
+
+    async def activate_release(self, session, machine_id, secret, image, claim, url):
+        """Refresh the handler, verify durable state and attest the target after a fresh boot."""
+        if not self.api or not secret or not url or "@sha256:" not in image:
+            raise RuntimeError("Incomplete daemon release configuration")
+        bootstrap = self._generate_bootstrap_script()
+        headers = {"fly-force-instance-id": machine_id, "X-Daemon-Secret": secret}
+
+        async def probe(target):
+            async with session.post(
+                f"https://{self.app_name}.fly.dev/release", headers=headers,
+                json={"workspace": claim["workspace"], "adapter": claim["adapter"], **target},
+                allow_redirects=False, timeout=aiohttp.ClientTimeout(total=100),
+            ) as response:
+                if response.status != 200:
+                    raise RuntimeError("Daemon release verification failed")
+                return await response.json()
+
+        machine = await self.api.get_machine(session, machine_id)
+        if not machine:
+            raise RuntimeError("Missing daemon machine")
+        if machine.get("config", {}).get("env", {}).get("CHARM_BOOTSTRAP_SCRIPT") != bootstrap:
+            if not await self.api.update_machine_bootstrap(session, machine_id, {"RUNNER_DAEMON_SECRET": secret}, bootstrap):
+                raise RuntimeError("Could not refresh daemon")
+            ok, _ = await self._restart_machine_after_config_update(session, machine_id)
+            if not ok or not await self._wait_for_health(session, machine_id):
+                raise RuntimeError("Daemon not ready")
+        before = await probe({})
+        nonce = os.urandom(16).hex()
+        if not await self.api.update_machine_bootstrap(
+            session, machine_id, {"RUNNER_DAEMON_SECRET": secret, "CHARM_RELEASE_BOOT": nonce}, bootstrap, image=image
+        ):
+            raise RuntimeError("Could not bind daemon runtime")
+        ok, _ = await self._restart_machine_after_config_update(session, machine_id)
+        if not ok or not await self._wait_for_health(session, machine_id):
+            raise RuntimeError("Restart failed")
+        machine = await self.api.get_machine(session, machine_id)
+        if not machine or not _matches_image(machine, image):
+            raise RuntimeError("Unexpected daemon image")
+        after = await probe({"bundle_url": url})
+        if (after.get("boot") != nonce or not before.get("state") or before["state"] != after.get("state")
+                or after.get("digest") != claim["digest"] or after.get("version") != claim["version"]):
+            raise RuntimeError("Daemon state or version mismatch")
 
     async def _wait_for_health(self, session: aiohttp.ClientSession, machine_id: str) -> bool:
         """Poll the machine's /health endpoint until it returns 200 or we time out."""
@@ -1042,15 +1165,17 @@ class FlyIoBackend(ExecutionBackend):
         forward_env = {
             k: v
             for k, v in config.env_vars.items()
-            if k.startswith("ANTHROPIC_")
+            if k not in {"CHARM_INTERNAL_SECRET", "CHARM_DAEMON_ROOT"} and (k.startswith("OPENROUTER_")
+            or k.startswith("ANTHROPIC_")
             or k.startswith("OPENAI_")
             or k.startswith("CHARM_")
-            or k.endswith("_ACCESS_TOKEN")
+            or k.endswith("_ACCESS_TOKEN"))
         }
 
         payload = {
             "run_id": config.run_id,
             "message": message,
+            "input": config.input_payload,
             "workspace": workspace,
             "agent": "main",
             "bundle_url": bundle_url,

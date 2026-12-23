@@ -3,23 +3,27 @@ title: charm push
 summary: Bundle and deploy your agent to the Charm Store.
 ---
 
-Publish a Charm agent version to Charm Store.
-
-`charm push` validates the manifest, bundles the project, uploads it, and creates or updates the published agent version.
+Register an immutable Agent version. A plain push can publish immediately. To test first, use the release preview CLI and check that `charm push --help` lists both release flags before you upload.
 
 ## Usage
 
 ```bash
-charm push [path] [--dry-run]
+charm push [path] [--dry-run] [--draft] [--release-notes "What changed"]
 ```
 
-If no path is provided, Charm pushes the current directory.
+The path defaults to the current directory. Use `--draft` to withhold promotion and `--release-notes` to provide What's New text. The release preview CLI reads optional top-level `release_notes` from `charm.yaml`. The flag overrides that field for this upload only, including an explicit empty string. Check the resolved text with `charm push --dry-run` before publishing.
 
-```bash
-charm push .
+```yaml
+release_notes: |-
+  Saved searches now sync across devices.
+  Fixed a crash when exporting an empty report.
 ```
+
+Use up to 4,000 plain-text characters. Update or remove the field each time you increment `persona.version`. Never include secrets or private data. The notes are public once published. Explain permission, price, input and data changes in plain language.
 
 ## Before Pushing
+
+Check [model and tool access](/platform/keys). Versions requiring personal API keys can be uploaded with `--draft` for private review. They cannot be promoted, relisted, or purchased through the Store. Managed model pilots use a separate approval process.
 
 Authenticate first:
 
@@ -47,7 +51,7 @@ Preview the payload without publishing:
 charm push . --dry-run
 ```
 
-Use this to inspect metadata and bundle behavior before creating a Store version.
+This requires login and can write a missing Agent ID to `charm.yaml`. If the CLI cannot safely save it, add a top-level UUID once, then keep it unchanged. It prints the bundle size and metadata, then exits before upload and size enforcement. Check exclusions separately. The upload limit is 50 MiB.
 
 ## Bundle Rules
 
@@ -61,17 +65,22 @@ Use `.charmignore` to exclude files that should not be uploaded, such as:
 - local datasets,
 - build artifacts.
 
-Never commit or publish private credentials.
+The preview SDK excludes `.env.*`, `credentials.json`, `.charmignore` and `.gitignore` by default. Keep private data outside the project. See [bundle exclusions](/guides/charmignore) for patterns and limitations.
 
 ## Versioning
 
-Update `persona.version` in `charm.yaml` when publishing a new version. If the same version already exists, the Store may reject the push.
+Use a regular `charm.yaml` file in your project. Keep the same top-level `id`. Choose a new `persona.version` such as `1.1.0` for every upload, including drafts. The top-level `version` identifies the manifest specification. A duplicate returns HTTP 409. Check Studio after a network interruption before attempting another push.
 
-## After Publishing
+## After uploading
 
-After a successful push:
+```bash
+charm push . --draft --release-notes "Adds CSV export. Requires access to the selected folder."
+```
 
-- open the agent in Charm Store,
-- run a smoke test,
-- verify required keys/OAuth connections,
-- check logs if execution fails.
+| Registration status | Next step |
+| --- | --- |
+| `pending` | Wait for review. Approval leaves a draft. |
+| `draft` | Open [Studio](/platform/studio#releases-and-rollout) and choose a test channel. |
+| `published` | Verify the stable listing and run a smoke test. |
+
+An active percentage rollout or a numeric version no higher than the current stable version also keeps an upload in draft. Pause a competing rollout before promoting a different build. The CLI accepts three numeric components. Select Beta in Studio for early access. To promote an eligible numeric draft, use Studio without re-uploading. See [Version control](/guides/version-control).

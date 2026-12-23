@@ -5,7 +5,7 @@ summary: The UAC Manifest
 
 Depending on your project status, choose the path that fits you best.
 
-Path A: Start a new project
+## Start a new project
 
 ```bash
 charm init my-agent --template python
@@ -14,11 +14,9 @@ cd my-agent
 
 For an OpenClaw-heavy starter, use `charm init my-agent --template openclaw` instead.
 
-Path B: Create the file manually
+## Configure an existing project
 
-1. Create a file named charm.yaml in your project root
-
-> The charm.yaml file must always be at the root level of your project
+Create `charm.yaml` at the project root.
 
 ```plaintext
 
@@ -29,15 +27,13 @@ my-agent/             <-- Project Root
     └── main.py       <-- Your Agent Logic
 ```
 
-1. Copy the Annotated Reference below for use in your configuration
-
-2. Update the field with your existing agent project
+Use the [annotated manifest](/references/manifest) as a reference. Copy only the integrations, runtime and permissions your project needs. See [Version control](/guides/version-control) before creating a draft.
 
 ### IDE Setup
 
 By configuring your editor, you get auto-completion and error checking. This is crucial for avoiding typos.
 
-1. Create .vscode/settings.json in your project root.
+Set the schema for `charm.yaml` in `.vscode/settings.json`. The public schema follows main. During a preview, use the matching SDK checkout’s local schema to see unreleased fields.
 
 ```json
 {

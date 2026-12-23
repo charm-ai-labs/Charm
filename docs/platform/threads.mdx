@@ -23,7 +23,7 @@ Some runtimes may receive state snapshots or history payloads. Agents should tre
 
 ## Cross-Device Rehydration
 
-Threads act as the critical key for enabling seamless cross-device continuity. When a user authenticates on a new device (e.g., moving from the Web Gateway to the Desktop App) and provides an existing `thread_id`, the platform automatically queries the database to rehydrate the complete execution history and session state. This allows interactive agents to resume conversations without losing context.
+A signed-in client can load stored conversation records for a thread it owns. Local process memory and unfinished writes may be unavailable on another device. An existing conversation can keep an earlier Agent version after an [installation update](/platform/updates). Start a new conversation to use the newly selected build.
 
 Conversation Resume after Stop creates a new execution in the same thread. It uses the
 stopped run's original Agent version and request, recent stored conversation records,
@@ -32,12 +32,11 @@ free-form `runtime.capabilities.resume_input_key`; this common contract works ac
 adapters. Resume is distinct from reattaching to a still-running execution or restoring
 a framework checkpoint. See [Conversation Resume](/guides/custom-runtimes#conversation-resume).
 
-## Workspace Isolation
+A withdrawn version or incompatible workspace can prevent Resume. Check external effects before repeating a task.
 
-The cloud runner dynamically provisions highly isolated workspaces using the pattern `/workspace/{user_id}/{agent_id}/{thread_id}`.
+## Workspace scope
 
-- Serverless and interactive runs treat each thread as an isolated sandbox, ensuring that generated artifacts, uploaded files, and local memory (`MEMORY.md`) remain strictly segregated per user session.
-- Daemon agents may share a longer-lived workspace depending on implementation.
+Serverless workspaces belong to the account, Agent and conversation. Cloud Run jobs sync local changes on successful exit. A failed or interrupted job can leave changes unsaved. A daemon can share one installation workspace across conversations, so restarting or restoring it can affect other chats. A serverless [OpenClaw backup](/guides/rollback) is tied to its original conversation.
 
 ## Use Cases
 

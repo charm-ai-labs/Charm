@@ -6,8 +6,7 @@ ordinary users only Connect and Allow. Management credentials stay server-side.
 
 Create a project directory, copy `check.py` and one of the five manifest files
 into it, and rename the chosen manifest to `charm.yaml`. Use a platform/SDK that
-contains the referenced Connector version. Then run `charm validate` and
-`charm push` with your own Agent ID. Never copy an existing publisher's ID.
+contains the referenced Connector version. Copy `.charmignore` too. Never copy a different publisher's Agent ID.
 
 | Manifest | Declared tool | Read check |
 | --- | --- | --- |
@@ -33,3 +32,22 @@ The five versioned Connector definitions in `src/charm/connectors/builtin/` are
 the package-authoring examples. Follow `docs/guides/connectors.mdx` to add a
 reviewed community Connector. Installing a package does not create its provider
 App or prove that a provider login works. Unsupported Apps fail closed until an operator installs and configures their Connector.
+
+## Test a release
+
+Use a separate test project for each Agent. Review the code before validation.
+Check that `charm push --help` includes `--draft` and `--release-notes` and
+confirm the target account and Store environment before uploading.
+
+```bash
+charm validate .
+charm auth whoami
+charm push . --dry-run
+charm push . --draft
+```
+
+The preview can write a missing top-level `id`. Keep it for subsequent uploads.
+Increment `persona.version` and update the optional top-level `release_notes`
+for each new build. A plain push can publish immediately. Use Studio to review
+the draft and its tools before expanding access. Test consent, disconnect
+and reconnect on a listed test Agent with a disposable provider account.

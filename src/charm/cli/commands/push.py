@@ -5,6 +5,7 @@ import os
 import tarfile
 import uuid
 from pathlib import Path
+from typing import Optional
 
 import httpx
 import typer
@@ -25,8 +26,12 @@ DEFAULT_API_BASE = "https://store.charmos.io/api"
 IGNORE_SET = {
     ".env",
     ".env.local",
+    ".env.*",
+    "credentials.json",
     "secrets.json",
     ".git",
+    ".charmignore",
+    ".gitignore",
     ".DS_Store",
     "__pycache__",
     "venv",
@@ -54,17 +59,20 @@ MAX_BUNDLE_SIZE_MB = 50.0
 
 def get_user_ignores(source_dir: Path) -> set:
     ignore_file = source_dir / ".charmignore"
-    user_ignores = set()
-    if ignore_file.exists():
-        try:
-            with open(ignore_file, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        user_ignores.add(line)
-            console.print(f"[dim]Loaded .charmignore: {len(user_ignores)} rules[/dim]")
-        except Exception:
-            pass
+    user_ignores: set[str] = set()
+    try:
+        # A missing file is optional. A broken or unreadable policy must stop the upload.
+        ignore_file.lstat()
+    except FileNotFoundError:
+        return user_ignores
+    if ignore_file.is_symlink() or not ignore_file.is_file():
+        raise ValueError("Use a regular .charmignore file.")
+    with ignore_file.open(encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                user_ignores.add(line.rstrip("/"))
+    console.print(f"[dim]Loaded .charmignore: {len(user_ignores)} rules[/dim]")
     return user_ignores
 
 
@@ -131,7 +139,7 @@ def ensure_agent_id(yaml_path: Path, current_data: dict) -> str:
 
         for line in lines:
             new_lines.append(line)
-            if not inserted and line.strip().startswith("version:"):
+            if not inserted and line.startswith("version:"):
                 new_lines.append(f'id: "{new_id}"  # [System] Unique Identity')
                 inserted = True
 
@@ -141,10 +149,13 @@ def ensure_agent_id(yaml_path: Path, current_data: dict) -> str:
         if new_lines and new_lines[-1].strip() != "":
             new_lines.append("")
 
-        yaml_path.write_text("\n".join(new_lines), encoding="utf-8")
+        updated = "\n".join(new_lines)
+        if yaml.safe_load(updated) != current_data:
+            raise ValueError("Could not add an ID without changing other manifest fields")
+        yaml_path.write_text(updated, encoding="utf-8")
 
     except Exception as e:
-        console.print(f"[red]Failed to write ID back to file: {e}[/red]")
+        raise ValueError("Set and save a top-level Agent ID before pushing this version.") from e
 
     return new_id
 
@@ -153,6 +164,8 @@ def push_command(
     path: str = typer.Argument(".", help="Path to the Charm project root"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview payload without sending"),
     api_base_override: str = typer.Option(None, "--api-base", help="Override API base URL"),
+    draft: bool = typer.Option(False, "--draft", help="Register without promoting to stable"),
+    release_notes: Optional[str] = typer.Option(None, "--release-notes", help="Override charm.yaml release_notes"),
     debug: bool = typer.Option(False, "--debug", help="Enable debug mode"),
 ):
     if debug:
@@ -165,6 +178,9 @@ def push_command(
         raise typer.Exit(code=1)
 
     yaml_file = project_path / "charm.yaml"
+    if yaml_file.is_symlink():
+        console.print("[bold red]Error:[/bold red] Use a regular charm.yaml file.")
+        raise typer.Exit(code=1)
     if not yaml_file.exists():
         console.print(f"[bold red]Error:[/bold red] charm.yaml not found in {project_path}")
         raise typer.Exit(code=1)
@@ -176,6 +192,8 @@ def push_command(
         agent_id = ensure_agent_id(yaml_file, uac_raw)
         uac_raw["id"] = agent_id
 
+        if isinstance(release_notes, str):
+            uac_raw["release_notes"] = release_notes
         config = CharmConfig(**uac_raw)
         uac_payload = config.model_dump(mode="json", exclude_none=True)
 
@@ -204,12 +222,17 @@ def push_command(
     }
 
     with console.status("[bold green]Bundling source code & assets...[/bold green]"):
-        bundle_bytes = create_bundle(project_path)
+        try:
+            bundle_bytes = create_bundle(project_path)
+        except (OSError, ValueError, tarfile.TarError) as e:
+            console.print("[bold red]Cannot package project.[/bold red] Check .charmignore (UTF-8) and file access.")
+            raise typer.Exit(code=1) from e
         bundle_size_mb = len(bundle_bytes) / (1024 * 1024)
 
     if dry_run:
         console.print(f"\n[bold blue]Dry Run:[/bold blue] Bundle Size: {bundle_size_mb:.2f} MB")
-        console.print(Syntax(json.dumps(metadata_payload, indent=2), "json", theme="monokai"))
+        preview = {**metadata_payload, "release_notes": config.release_notes}
+        console.print(Syntax(json.dumps(preview, indent=2), "json", theme="monokai"))
         raise typer.Exit(code=0)
 
     if bundle_size_mb > MAX_BUNDLE_SIZE_MB:
@@ -259,7 +282,8 @@ def push_command(
                 raise typer.Exit(code=1)
 
         console.print(" Registering version...")
-        final_payload = {"metadata": metadata_payload, "storage_path": storage_path}
+        final_payload = {"metadata": metadata_payload, "storage_path": storage_path,
+                         "draft": draft is True, "release_notes": config.release_notes}
 
         reg_resp = httpx.post(
             f"{api_base}/v1/agents", json=final_payload, headers=headers, timeout=30.0
@@ -267,6 +291,9 @@ def push_command(
 
         if reg_resp.status_code in [200, 201]:
             resp_data = reg_resp.json()
+            if resp_data.get("status") in ("pending", "draft"):
+                console.print("Version registered as " + resp_data["status"] + ". Not released.")
+                return
             agent_url = resp_data.get("url", "N/A")
 
             # Try auto-copy to clipboard (optional; missing xclip/wl-clipboard on Linux is OK)

@@ -17,6 +17,7 @@ Start from a template:
 
 ```bash
 charm init my-agent --template python
+cd my-agent
 ```
 
 See [Build Your First Agent](/quickstart/first-app).
@@ -52,8 +53,11 @@ Use Docker mode to simulate the cloud runtime.
 ### 6. Publish
 
 ```bash
-charm push .
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 See [Publishing](/guides/push).
 

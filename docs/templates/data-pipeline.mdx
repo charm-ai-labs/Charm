@@ -30,7 +30,7 @@ Data pipeline agents should keep memory and runtime limits in mind. For large fi
 charm init data-agent --template data-pipeline-agent
 cd data-agent
 charm validate .
-charm run . --json '{"data": "name,age\\nAlice,30", "task": "clean", "output_format": "csv"}'
+charm run . --json '{"data": "name,age\nAlice,30", "task": "clean", "output_format": "csv"}'
 ```
 
 ## Publishing Checklist

@@ -211,7 +211,7 @@
           "type": "boolean"
         },
         "model": {
-          "default": "gpt-5.4",
+          "default": "gpt-4o",
           "description": "The LLM model ID to use with the configured provider.",
           "title": "Model",
           "type": "string"
@@ -445,6 +445,20 @@
     "RuntimeCapabilities": {
       "description": "Capabilities declared by the agent/adapter.",
       "properties": {
+        "data_schema": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Persistent data compatibility identifier for managed version switches.",
+          "title": "Data Schema"
+        },
         "manages_own_history": {
           "default": false,
           "description": "If True, the agent manages its own chat history (UI will hide thread switching).",
@@ -521,6 +535,20 @@
           ],
           "title": "Lifecycle",
           "type": "string"
+        },
+        "managed_model": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact Runner model alias for an approved shadow pilot.",
+          "title": "Managed Model"
         },
         "memory": {
           "$ref": "#/$defs/MemoryConfig",
@@ -715,6 +743,12 @@
         }
       ],
       "default": null
+    },
+    "release_notes": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Release Notes",
+      "type": "string"
     },
     "runtime": {
       "$ref": "#/$defs/RuntimeConfig"

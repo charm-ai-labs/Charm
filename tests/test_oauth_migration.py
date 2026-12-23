@@ -81,7 +81,7 @@ def test_migrated_chat_preserves_history_and_managed_llm_configuration(monkeypat
         {"role": "assistant", "content": "prior-answer"}]})
     assert result == {"status": "success", "output": "fixture-reply"}
     assert captured["messages"][1:] == ["prior-question", "prior-answer", "next"]
-    assert captured["options"] == {"model": "gpt-5.4-mini"}
+    assert captured["options"] == {"model": "gpt-6.1-terra", "max_retries": 0}
     assert "Fixture identity" not in capsys.readouterr().out
     assert module.invoke({})["status"] == "error"
 

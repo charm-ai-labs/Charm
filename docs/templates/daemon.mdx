@@ -1,6 +1,6 @@
 ---
 title: Daemon Agent Template
-summary: Skeleton documentation for always-on agents that run through the daemon lifecycle.
+summary: Configure always-on agents that run through the daemon lifecycle.
 ---
 
 Daemon agents are always-on or long-lived agents. They are used when a task should keep running beyond a single request, maintain state between events, or respond to external triggers.
@@ -19,7 +19,7 @@ Use this lifecycle for agents that need persistent background execution, schedul
 
 ## Configuration Surface
 
-Document these fields:
+Review these fields before the first release.
 
 - `runtime.lifecycle: daemon`
 - `runtime.adapter.type`
@@ -31,6 +31,8 @@ Example:
 runtime:
   adapter:
     type: "openclaw"
+  config:
+    system_prompt: "Help the user organize their tasks."
   lifecycle: "daemon"
 ```
 
@@ -56,7 +58,7 @@ See [OAuth & Identity](/platform/oauth).
 
 **Fault Tolerance:** Daemon machines deployed on the cloud runner are equipped with automatic recovery capabilities. If the underlying Fly.io machine goes `offline` or is `stopped` due to infrastructure scaling or resource reassignment, the runner detects this state upon the next interaction and automatically issues a `restart` command to resurrect the container.
 
-**Important:** Because daemon machines may restart automatically, you must pair them with an external `runtime.memory.provider` (such as Supabase or Redis) to persist state. When state is safely externalized, auto-restarts remain entirely transparent to the end user.
+A restart can interrupt active work. Keep durable state in the persistent workspace or a supported external store. Verify the loaded version and existing data after restart. See [persistent workspace compatibility](/guides/version-control#persistent-workspaces) before updating.
 
 ## Production Requirements
 
@@ -72,8 +74,11 @@ The Fly app acts as the machine pool for daemon agents. Individual daemon machin
 
 ```bash
 charm validate .
-charm push
+charm push . --dry-run
+charm push . --draft
 ```
+
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
 
 ## Operational Notes
 

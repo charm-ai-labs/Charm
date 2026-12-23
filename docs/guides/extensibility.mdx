@@ -27,7 +27,7 @@ These names overlap — they are **not** the same thing:
 | Term | Meaning |
 |------|---------|
 | **`runtime.adapter.type: custom`** | Built-in Charm adapter for plain Python agents (`CharmCustomAdapter` in core). Good default for `charm init` projects. |
-| **`runtime.custom_image`** | Docker image override for the cloud runner. Required for heavy dependencies, custom system packages, or third-party adapters. |
+| **`runtime.custom_image`** | Local Docker image override. Hosted images require platform approval. Required for heavy dependencies, custom system packages, or third-party adapters. |
 | **Third-party adapter plugin** | New adapter name (e.g. `ag2`, `plugin_test`) registered via `[project.entry-points."charm.adapters"]`. |
 
 Scenario: you can use **`type: custom`** with **`custom_image`** (extra deps, no new adapter class).  
@@ -39,8 +39,8 @@ Scenario: you can use **`type: ag2`** with **`custom_image`** (new adapter plugi
 2. **Add a pip package** with your adapter/telemetry/memory classes and `pyproject.toml` entry points
 3. **Point `charm.yaml` at your plugin** — `runtime.adapter.type: your_plugin_name`
 4. **Add to requirements.txt** (if lightweight like Telemetry or Memory) **OR** Build a `custom_image` (if heavy like Adapters)
-5. **Set `runtime.custom_image`** in `charm.yaml` (if you built a Docker image)
-6. **`charm validate`** → **`charm push`** → run on the Store
+5. Test your custom image locally and confirm [hosted runtime approval](/platform/base-images#custom-images).
+6. Validate, [register a draft](/guides/push) and confirm the release state in Studio.
 
 > **Note:** The cloud runner **will** execute `uv pip install -r requirements.txt` at runtime. For lightweight plugins, this is all you need. For heavy plugins (like third-party adapters), you must bake them into a `custom_image` to avoid boot timeouts.
 

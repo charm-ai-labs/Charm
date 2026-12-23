@@ -1,7 +1,10 @@
 version: "0.4.3"
+release_notes: |-
+  Uses GPT-6.1 Terra with one model attempt per turn and optional Google profile lookup.
+  Approve the profile tool before using your connected account.
 persona:
   name: Interactive Chat Agent
-  version: "0.2.54"
+  version: "0.2.55"
   description: Multi-turn chat with optional account context through a scoped Google tool.
   authors: [John]
   license: MIT
@@ -28,7 +31,6 @@ runtime:
     entry_point: src.main:agent
     environment_variables:
       models: [OPENAI_API_KEY]
-  mode: standard
   lifecycle: interactive
 policies:
   allow_internet_access: true

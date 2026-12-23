@@ -5,7 +5,7 @@ summary: Provide your own Docker image for agent execution on the cloud runner.
 
 Use a **custom runtime** when the official Charm base images are not enough — extra system packages, pre-baked models, a private fork of `charmos`, or a **third-party adapter/telemetry/memory plugin** baked into the image.
 
-`runtime.custom_image` tells the cloud runner which container image to pull. When set, it **overrides** the default adapter→image mapping from [Base Images](/platform/base-images).
+Local Docker tests can set `runtime.custom_image` directly. On the hosted release preview, a custom image must match the [approved default digest](/platform/base-images#custom-images). Registry access alone does not grant execution approval.
 
 ## When you need this
 
@@ -55,7 +55,9 @@ docker tag ghcr.io/your-org/my-agent-runtime:prod \
 docker push us-central1-docker.pkg.dev/YOUR_PROJECT/charm-images/my-agent-runtime:prod
 ```
 
-## 2. Declare the image in `charm.yaml`
+## 2. Test the image locally
+
+The tagged image below is for local Docker testing only.
 
 ```yaml
 version: "0.4.2"
@@ -84,14 +86,25 @@ runtime:
 
 The runner bundles your **agent source code** at execute time; the **image** supplies the environment (Python deps, plugins, system libs).
 
+```bash
+charm run . --docker --input "Hello"
+```
+
 ## 3. Publish and run
+
+Confirm the operator has configured the required runtime by digest. Remove
+the local `custom_image` override before uploading. For persistent installations,
+a change to that field requires separate migration planning.
 
 ```bash
 charm validate .
-charm push .
+charm push . --dry-run
+charm push . --draft
 ```
 
-Users trigger runs from the Store; the runner pulls `custom_image` and executes your bundle inside that container.
+Sign in and check [release CLI support](/cli/push) before uploading. A plain push can publish immediately. Review the draft in [Studio](/platform/studio#releases-and-rollout).
+
+After promotion, test the loaded version and dependencies in the target environment.
 
 ## Registry access
 
@@ -109,10 +122,10 @@ You can discover custom runtimes built by the community in the **Charm Store (Pl
 If you have built a custom runtime that others might find useful (e.g., an image pre-configured with Chromium, specialized ML models, or custom data pipelines), you can submit it to the official registry:
 
 1. Fork the [charm-community-plugin](https://github.com/charm-ai-labs/charm-community-plugin) repository.
-2. Edit `runtimes/registry.json` to include your image's metadata and URL.
+2. Create `runtimes/manifests/<id>.json` to include your image's metadata and URL.
 3. Submit a Pull Request.
 
-Once merged, your runtime will instantly appear in the Charm Store for others to use via the `custom_image` field.
+Once merged, your runtime will appear after the registry rebuild in the Charm Store for others to use via the `custom_image` field.
 
 ## Related
 

@@ -18,13 +18,14 @@ The `python` template is the smallest starting point. It is best when you want t
 
 ## 2. Inspect the Project
 
-A Charm project usually has this structure:
+The Python starter has these files. Review them before running or validating the project.
 
 ```text
 my-first-agent/
 ├── charm.yaml
-├── requirements.txt or pyproject.toml
+├── .charmignore
 └── src/
+    ├── __init__.py
     └── main.py
 ```
 
@@ -32,7 +33,7 @@ The important files are:
 
 - `charm.yaml`: the manifest that describes your agent, input form, runtime, pricing, auth, and publishing metadata.
 - `src/main.py`: the agent implementation.
-- `requirements.txt` or `pyproject.toml`: Python dependencies installed when the agent runs.
+- [`.charmignore`](/guides/charmignore) controls bundle exclusions. Add `requirements.txt` if your code needs extra packages.
 
 ## 3. Understand `charm.yaml`
 
@@ -57,10 +58,10 @@ If the template accepts a simple text input, run:
 charm run . --input "Hello world"
 ```
 
-If your template expects structured JSON, run:
+For the same Python starter, the equivalent JSON input uses its declared `input` key.
 
 ```bash
-charm run . --json '{"message": "Hello world"}'
+charm run . --json '{"input": "Hello world"}'
 ```
 
 Charm loads the manifest, prepares the input payload, runs the entry point, and prints the result.

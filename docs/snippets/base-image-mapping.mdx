@@ -3,6 +3,7 @@
 - **LangGraph** (`type: "langgraph"`): Uses `runner-langchain` (same image as LangChain).
 - **CrewAI** (`type: "crewai"`): Uses `runner-crewai`.
 - **OpenClaw** (`type: "openclaw"`): Uses `runner-openclaw` (Playwright, FFmpeg, OpenClaw engine).
-- **Third-party adapter plugins**: Use whatever image you declare in `runtime.custom_image` — the runner does not map plugin names automatically.
+- **Hermes** (`type: "hermes"`) requires a configured Hermes runtime and a compatible adapter.
+- **Third-party adapter plugins** require an environment with that plugin installed.
 
-When `runtime.custom_image` is set, adapter→image mapping is **ignored** and your URI is used directly.
+For hosted container jobs, the release preview checks the approved digest and pins the runtime on first dispatch. An arbitrary image override is rejected. Local Docker tests can still select an image directly.
