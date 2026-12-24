@@ -20,3 +20,24 @@ def test_production_runtime_publication_requires_manual_main_commit():
     for adapter in ("langchain", "crewai", "openclaw"):
         text = (root / f"docker/Dockerfile.{adapter}").read_text()
         assert "ARG BASE_IMAGE=" in text and "FROM ${BASE_IMAGE}" in text
+
+
+def test_private_runtime_build_does_not_publish_community_packages_by_default():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github/workflows/build-runtimes-prod.yml").read_text())
+    inputs = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]
+    assert inputs["publish_community"]["type"] == "boolean"
+    assert inputs["publish_community"]["default"] is False
+    build = workflow["jobs"]["build-runtimes"]
+    assert "packages" not in workflow["permissions"]
+    assert "packages" not in build.get("permissions", {})
+    assert "ghcr.io" not in str(build)
+    assert "base_digest" in build["outputs"]
+    publish = workflow["jobs"]["publish-community"]
+    assert publish["needs"] == "build-runtimes"
+    assert publish["if"] == "github.ref == 'refs/heads/main' && inputs.publish_community == true"
+    assert publish["permissions"]["packages"] == "write"
+    script = "\n".join(step.get("run", "") for step in publish["steps"])
+    assert "runner-base@$BASE_DIGEST" in script
+    assert "ghcr.io/$owner/charm-base:sha-$SDK_SHA" in script
+    assert ":latest" not in script

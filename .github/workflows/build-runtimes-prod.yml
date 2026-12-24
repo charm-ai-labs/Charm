@@ -7,6 +7,10 @@ on:
                 description: Exact SDK commit from the verified main staging candidate
                 required: true
                 type: string
+            publish_community:
+                description: Also publish the verified base image to GitHub Container Registry for community use
+                type: boolean
+                default: false
 concurrency:
     group: runtime-images-production
     cancel-in-progress: false
@@ -19,12 +23,13 @@ env:
 permissions:
     contents: 'read'
     id-token: 'write'
-    packages: 'write'
 
 jobs:
     build-runtimes:
         if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
+        outputs:
+            base_digest: ${{ steps.images.outputs.base_digest }}
         steps:
             - uses: actions/checkout@v4
               with:
@@ -41,7 +46,8 @@ jobs:
 
             # WIF credentials do not always flow into Docker via `gcloud auth configure-docker`
             # on GH-hosted runners; use OAuth access-token login (recommended pattern for Artifact Registry).
-            - id: 'auth'
+            - &registry-auth
+              id: 'auth'
               name: 'Authenticate to Google Cloud (WIF → access token)'
               uses: 'google-github-actions/auth@v3'
               with:
@@ -49,7 +55,8 @@ jobs:
                   service_account: 'github-deployer-prod@charm-cloud-runner-prod.iam.gserviceaccount.com'
                   token_format: access_token
 
-            - name: 'Login to Artifact Registry'
+            - &registry-login
+              name: 'Login to Artifact Registry'
               uses: docker/login-action@v4
               with:
                   registry: '${{ env.REGION }}-docker.pkg.dev'
@@ -60,7 +67,9 @@ jobs:
               uses: google-github-actions/setup-gcloud@v3
 
             - name: Build verified versioned runtime images
+              id: images
               env:
+                  PUBLISH_COMMUNITY: ${{ inputs.publish_community }}
                   SDK_SHA: ${{ inputs.sdk_sha }}
               run: |
                   set -euo pipefail
@@ -82,19 +91,39 @@ jobs:
                       actual=$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
                       [[ "$actual" == "$SDK_SHA" ]]
                       docker run --rm "$image" python -c 'from mcp import ClientSession; from mcp.client.streamable_http import streamable_http_client; import inspect; assert "http_client" in inspect.signature(streamable_http_client).parameters'
+                      if [[ "$runtime" == base && "$PUBLISH_COMMUNITY" == true ]]; then
+                          digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
+                          [[ "$digest" == "$prefix/runner-base@"* && "${digest##*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+                          echo "base_digest=${digest##*@}" >> "$GITHUB_OUTPUT"
+                      fi
                       printf '%s\n' "$image" >> "$GITHUB_STEP_SUMMARY"
                   done
 
-            # Publish to GHCR for community to use as base, without moving latest.
+    publish-community:
+        needs: build-runtimes
+        if: github.ref == 'refs/heads/main' && inputs.publish_community == true
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
+            packages: write
+        steps:
+            - *registry-auth
+            - *registry-login
+
             - name: Publish versioned community base image
               env:
                   SDK_SHA: ${{ inputs.sdk_sha }}
+                  BASE_DIGEST: ${{ needs.build-runtimes.outputs.base_digest }}
                   GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
                   printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-                  source="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/runner-base:sha-$SDK_SHA"
+                  [[ "$SDK_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+                  source="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/runner-base@$BASE_DIGEST"
+                  docker pull "$source"
+                  [[ "$(docker image inspect "$source" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" == "$SDK_SHA" ]]
                   target="ghcr.io/$owner/charm-base:sha-$SDK_SHA"
                   docker tag "$source" "$target"
                   docker push "$target"

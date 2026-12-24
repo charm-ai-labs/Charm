@@ -42,6 +42,13 @@ and pins all four runtime image digests before updating either service. A Core m
 therefore does not change the production runtime images. Existing matching tags are reused;
 create a new reviewed SDK commit when a rebuild with changed dependencies is required.
 
+Leave **Also publish the verified base image** unchecked for service deployments.
+The default job writes only to the private runtime registry and has no GitHub Packages
+write permission. For an approved community release, run the workflow with the same
+SDK SHA and select that option. A separate job pulls the verified base by digest,
+checks its SDK revision, and publishes the versioned tag to GHCR without changing
+`latest`. Check the package visibility before opting in.
+
 ## Package Publishing
 
 Official package releases must be published from GitHub Actions.
