@@ -11,26 +11,29 @@ If a connection drops before you know whether a request was accepted, check the 
 
 ## Find a reply
 
-Open the bell to see unread conversations, including tasks that failed or need input. The count represents unread replies. Several replies can share a row.
+Open the bell on the web to see unread conversations, including tasks that failed or need input. The count represents unread replies. Several replies can share a row.
 
 - On the web, select a row to open the conversation in a new tab. You can keep working in the original tab.
-- In Mini Chat, select a row to switch to that Agent and conversation in the same window.
+- On desktop, click the operating system alert to open its Agent and conversation in Mini Chat.
 - Reading a visible reply in a focused window clears it after synchronization. A hidden tab, the mobile Setup view or a page that failed to load the reply keeps it unread.
 - **Mark as read** dismisses the listed conversation up to the time shown by the server. Refresh and try again if a newer reply arrived or the connection failed.
 
 ## Device notifications
 
-In the website bell menu, turn on **This device** beside **Notifications** and allow notifications in the browser. Repeat for each browser profile you use. Turn the switch off to unsubscribe. If the switch is unavailable because the browser blocked notifications, allow them in site settings and reopen the bell menu. The shared inbox works without permission.
+Open **My Agents → Settings → Notifications** on the web.
+
+- **This browser** manages Web Push for the current browser profile. Turn it on and allow notifications when asked. If access is blocked, allow notifications in your browser’s site settings. Turn the switch off to unsubscribe.
+- **Desktop app** controls reply alerts on computers signed in to your account. Open Charm or return to its window to refresh the preference. Each operating system manages permission for Charm separately from your browser. A previously muted installation stays muted until you set a desktop preference on the web.
 
 Web Push can deliver an alert with the site closed if your browser and operating system support background delivery. Browser restrictions, Focus settings or an expired subscription can delay or suppress alerts. The alert uses generic text. Open Charm to see the reply. Reading elsewhere updates the inbox, and an open client can clear its own device alerts when it synchronizes.
 
-In the desktop app, open the bell menu in Mini Chat and use the **This device** switch beside **Notifications**. **Only while Charm is running** means Charm must remain open, including in the tray. Alerts after quitting require a supported signed or packaged application, registration with the operating system and a configured push provider. The inbox remains available on return.
+Keep Charm running for local desktop alerts. The web bell remains available regardless of your notification settings. Alerts after quitting require a supported signed or packaged application, registration with the operating system and a configured push provider. The inbox remains available on return.
 
 ## Unread numbers and opening an alert
 
 The bell and the running desktop app count replies across conversations. Reading a visible reply on one device updates your other connected devices. The red number disappears at zero. Turning off device alerts keeps the inbox and the running app's unread number available. An offline device reconciles when it reconnects.
 
-Click a desktop alert to open the corresponding reply, including an older reply in a conversation with newer messages. Charm checks the current account and the unread state first. If the reply has already been read or is no longer available, check the inbox. Opening the bell alone does not mark messages as read.
+Click a desktop alert to open the corresponding reply, including an older reply in a conversation with newer messages. Charm checks the current account and the unread state first. If the reply has already been read or is no longer available, check the conversation history. Opening the bell alone does not mark messages as read.
 
 A registered push-enabled build can request an updated count from the OS after you quit. Windows distinguishes the running taskbar overlay from the package badge. Your OS and notification settings determine where the badge appears. An alert delivered before you read on another device can remain in Notification Center while the app is closed. Charm checks it against the current unread replies when the app resumes.
 
