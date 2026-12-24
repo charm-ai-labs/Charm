@@ -3,7 +3,7 @@ title: Version Control & Upgrades
 summary: Manage agent versions, semantic versioning, and staged updates.
 ---
 
-This guide covers the Agent release preview. To update an installed Agent, see [Update an Agent](/platform/updates). To build a client, use [the integration guide](/references/release-integration).
+This guide covers Agent release management. To update an installed Agent, see [Update an Agent](/platform/updates). To build a client, use [the integration guide](/references/release-integration).
 
 ## Agent Version
 
@@ -34,7 +34,7 @@ Check [CLI support](/cli/push) first. Use `charm push --draft --release-notes "D
 
 Each account stays in the same group as exposure increases. Pause stops new offers. Withdrawal blocks new executions, including Resume. Neither operation reverses an installed update or interrupts an active task. Promote a known working release separately when needed.
 
-Automatic updates require an idle installation with automatic updates enabled, a verified ordinary target with a higher three-part numeric version in the same major series. They can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
+Automatic updates require an idle, unpinned installation, account-wide automatic updates and a verified ordinary target with a higher three-part numeric version in the same major series. They can take effect on a new task or conversation. A change to permissions, pricing, inputs, policies or runtime requires review. Existing conversations keep their selected version. Resume uses the saved version while it remains available.
 
 ## Persistent workspaces
 

@@ -7,9 +7,13 @@ This page will become the docs entry point for Charm release notes.
 
 Use the changelog to understand what changed between releases, whether you need to upgrade, and which operational steps are required.
 
-## Agent release preview
+## Account update preferences
 
-This preview requires matching Store, Runner, Worker and SDK builds. Check `charm push --help` for the release flags before using the [publishing guide](/cli/push). A draft can be promoted without replacing its bundle. [Studio](/platform/studio#releases-and-rollout) adds testing, beta, percentage rollouts and outcome rates.
+Read **Version History** before installing an Agent. Choose **My Agents → Settings → Updates** to manage automatic updates and beta participation. Earlier individual holds remain pinned, and previous per-Agent beta choices do not opt your whole account into beta. A rollback pins only that Agent.
+
+## Agent releases
+
+Release management requires matching Store, Runner, Worker and SDK builds. Check `charm push --help` for the release flags before using the [publishing guide](/cli/push). A draft can be promoted without replacing its bundle. [Studio](/platform/studio#releases-and-rollout) adds testing, beta, percentage rollouts and outcome rates.
 
 Users can [review updates and pause automatic changes](/platform/updates) or [revert a version](/guides/rollback). A backup restore can replace workspace edits. Client developers should adopt the [installation plan and confirmation protocol](/references/release-integration) before calling managed update endpoints. Older clients that omit the revision or explicit confirmation cannot complete these changes.
 
