@@ -26,7 +26,7 @@ Send `POST /api/releases` to the Store. Replace the example IDs with the Agent I
 | `installed`, `current`, `target` | Show the selected version separately from the offered one. A first run creates the installation. |
 | `revision` | Use this installation revision for exactly one change. Read the plan again after each write. |
 | `history` | Find the exact version. Show notes, changes, required inputs, providers and pricing. Respect `blocked` and `managed`. Only offer a switch when `verifiedBundle` is true and all workspace, access and version checks pass. |
-| `auto`, `beta`, `safe` | Keep opt-in preferences separate from eligibility for automatic updates. |
+| `auto`, `beta`, `pinned`, `safe` | `auto` is the effective setting after applying the pin. `beta` follows the account. Eligibility still depends on `safe`. |
 | `busy`, `recovery` | Wait for a busy operation. Stop changes and execution if recovery is required. |
 | `previous`, `backup`, `shared`, `openclaw` | A backup timestamp applies to this workspace only. A shared daemon restart affects other chats. |
 
@@ -50,7 +50,9 @@ For an installed ordinary Agent, show the changes and ask for confirmation befor
 }
 ```
 
-For preference changes use `action: "preferences"`, the Agent ID, the current revision and a boolean `auto` or `beta`. To list installations use `{"action":"library","agent":""}`. Refresh the plan after a reversion to display the updated automatic update preference.
+Read account preferences with `{"action":"settings","agent":""}`. Send one boolean and the returned **account** revision to change a setting, for example `{"action":"saveSettings","agent":"","revision":0,"beta":true}`. The server derives the account from the session. A stale write or an in-progress managed update returns a conflict. Refresh before retrying.
+
+List installations with `{"action":"library","agent":""}`. To pin or unpin one installation, use `pin` or `unpin` with the Agent ID and its current **installation** revision. Read the plan again after any preference change or rollback. Rollback pins only that installation. The old per-Agent `preferences` action is no longer accepted.
 
 For managed changes use Runner `POST /v1/upgrade` for a newer offered target or `POST /v1/rollback` for the eligible previous version. Obtain explicit approval for each change. For serverless OpenClaw use the original conversation UUID. A restore also requires the matching verified backup. Read the [restore limits](/guides/rollback) first.
 
