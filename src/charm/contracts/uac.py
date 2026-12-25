@@ -197,11 +197,23 @@ class RuntimeConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_managed_model(self):
-        if self.managed_model is not None and (
-            self.lifecycle == "daemon" or self.adapter.type in ("openclaw", "hermes")
-            or self.adapter.environment_variables.models
+        if self.managed_model is None:
+            return self
+        keys = self.adapter.environment_variables
+        if keys.models or keys.tools:
+            raise ValueError("Managed models cannot use personal credentials")
+        if self.lifecycle == "daemon" and (
+            self.custom_image or self.adapter.type not in ("openclaw", "hermes", "custom")
         ):
-            raise ValueError("The model pilot requires a short-lived runtime without personal model keys")
+            raise ValueError("Managed jobs require a supported platform runtime")
+        if self.adapter.type in ("openclaw", "hermes") and (
+            self.lifecycle != "daemon" or "/" in self.managed_model or self.managed_model == DEFAULT_OPENCLAW_MODEL
+        ):
+            raise ValueError("Managed engines require a daemon and a bare Chat Completions model alias")
+        if self.adapter.type == "openclaw" and (
+            self.config is None or self.config.model != self.managed_model
+        ):
+            raise ValueError("Set config.model to the approved managed_model")
         return self
 
     # List of Skills to mount (For OpenClaw/MCP)
