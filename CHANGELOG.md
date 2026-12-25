@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow managed foreground jobs in private daemon manifests for matching test Runners. Personal keys, unsupported images and conflicting native model settings remain blocked.
+
 - Verify daemon ownership and the mounted workspace before reuse or control. A missing or mismatched binding now blocks the operation until reviewed. Deploy the matching Runner for automatic low-balance pauses.
 
 - Document private draft uploads for projects with personal key declarations and the Store restrictions on publishing, purchase and version changes.

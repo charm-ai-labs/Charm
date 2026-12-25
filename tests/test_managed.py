@@ -26,7 +26,7 @@ def test_editor_and_manifest():
         == "small"
     )
     for case in (
-        {"lifecycle": "daemon"},
+        {"lifecycle": "daemon", "custom_image": "custom"},
         {"adapter": {"type": "hermes"}},
         {"managed_model": "bad model"},
         {"adapter": {**adapter, "environment_variables": {"models": ["OPENAI_API_KEY"]}}},
@@ -108,3 +108,31 @@ def test_stream_completion_and_options(monkeypatch, tail):
     data = json.loads(calls[0].content)
     assert data["stream"] and data["max_completion_tokens"] == 120 and "max_tokens" not in data
     assert data["tools"] == tools and data["reasoning_effort"] == "low"
+
+
+def test_managed_conversation_jobs():
+    for engine in ("hermes", "openclaw", "custom"):
+        spec = {
+            "adapter": {"type": engine},
+            "managed_model": "small",
+            "lifecycle": "daemon",
+            "config": {"model": "small"},
+        }
+        assert RuntimeConfig.model_validate(spec).managed_model == "small"
+        for patch in [
+            {"custom_image": "user"},
+            {"adapter": {"type": engine, "environment_variables": {"tools": ["SERPER_API_KEY"]}}},
+            {"adapter": {"type": "unknown"}},
+        ]:
+            with pytest.raises(ValidationError):
+                RuntimeConfig.model_validate({**spec, **patch})
+        if engine != "custom":
+            for patch in [
+                {"lifecycle": "serverless"}, {"managed_model": "vendor/small"},
+                {"managed_model": "gpt-6.1-terra", "config": {"model": "gpt-6.1-terra"}},
+            ]:
+                with pytest.raises(ValidationError):
+                    RuntimeConfig.model_validate({**spec, **patch})
+        if engine == "openclaw":
+            with pytest.raises(ValidationError):
+                RuntimeConfig.model_validate({**spec, "config": {"model": "other"}})

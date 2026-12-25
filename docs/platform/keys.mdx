@@ -23,7 +23,7 @@ For a project that declares personal keys, use `charm push . --draft` to save a 
 
 ## Managed model preview
 
-The test Runner accepts a separately approved agent version, account and model. Public uploads with this field are blocked during the pilot. Keep personal model declarations out of this configuration. Long-running agents, OpenClaw and Hermes cannot use this preview.
+The test Runner accepts a separately approved agent version, account and model. Public uploads with this field are blocked during the pilot. Keep personal model declarations out of this configuration. A declaration alone never grants model access.
 
 ```yaml
 runtime:
@@ -49,6 +49,23 @@ result = complete(
 )
 print(result["choices"][0]["message"]["content"])
 ```
+
+### Persistent agents
+
+For a private test, set `lifecycle: daemon` and use a platform runtime with a
+`custom`, `hermes` or `openclaw` adapter. A compatible test Runner must explicitly
+enable foreground job grants and approve the exact release, account and model.
+The conversation must belong to the same account and Agent and use that release.
+Unattended jobs, custom images and personal credentials are ineligible.
+
+For Hermes and OpenClaw use an approved bare Chat Completions model ID. OpenClaw
+also requires an identical explicit `runtime.config.model`. The default Responses
+model is ineligible for this pilot. Identical engine requests within a single
+job are treated as retries. For custom jobs keep using explicit operation UUIDs.
+
+A session ends with the job or after ten minutes, whichever comes first.
+Never write session credentials into settings, a workspace, logs or a backup.
+Leave `managed_model` out to keep existing local behavior.
 
 ### Streaming and optional capabilities
 
