@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Support stateless Responses calls and streaming on separately approved custom Staging routes. Add trial helpers for Brave Search, Serper, Browserless and JigsawStack. Hosted access and wallet settlement remain disabled by default.
+
+- Add opt-in Staging helpers for Tavily basic search and Firecrawl single-page reads with an approved Runner. No provider key is exposed to Agents.
+
+- Accept short-lived custom daemon job sessions in managed SDK requests. Keep the original session and UUID4 intact. Native engine tokens remain separate.
+
 - Allow managed foreground jobs in private daemon manifests for matching test Runners. Personal keys, unsupported images and conflicting native model settings remain blocked.
 
 - Verify daemon ownership and the mounted workspace before reuse or control. A missing or mismatched binding now blocks the operation until reviewed. Deploy the matching Runner for automatic low-balance pauses.
