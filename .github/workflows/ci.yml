@@ -111,8 +111,17 @@ jobs:
           assert is_compatible("0.4.2", release)
           PY
           COLUMNS=160 NO_COLOR=1 charm push --help > "$RUNNER_TEMP/charm-help"
-          grep -F -- '--draft' "$RUNNER_TEMP/charm-help"
-          grep -F -- '--release-notes' "$RUNNER_TEMP/charm-help"
+          python - "$RUNNER_TEMP/charm-help" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          # Rich can style the two dashes separately even with NO_COLOR set.
+          help_text = re.sub(r"\x1b\[[0-9;]*m", "", Path(sys.argv[1]).read_text())
+          for option in ("--draft", "--release-notes"):
+              if option not in help_text:
+                  raise SystemExit(f"Installed CLI missing {option}")
+          PY
 
   docs-validation:
     name: docs-validation
