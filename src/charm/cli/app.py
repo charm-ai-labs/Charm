@@ -1,4 +1,3 @@
-import importlib.metadata
 import json
 import logging
 import time
@@ -6,7 +5,9 @@ from pathlib import Path
 from typing import Optional
 
 import typer
+from packaging.version import Version
 
+from .. import __version__
 from . import state
 from .commands import auth, config, connector, init, logs, push, run, validate
 
@@ -36,11 +37,7 @@ def version_callback(value: bool):
     if value:
         # Check for updates first
         check_for_updates()
-        try:
-            version = importlib.metadata.version("charmos")
-        except importlib.metadata.PackageNotFoundError:
-            version = "dev"
-        typer.echo(f"Charm CLI Version: {version}")
+        typer.echo(f"Charm CLI Version: {__version__}")
         raise typer.Exit()
 
 
@@ -50,14 +47,8 @@ def check_for_updates():
         import httpx
         from rich.console import Console
 
-        current_version_str = importlib.metadata.version("charmos")
-
-        # Parse version strings into lists of ints for safe comparison, ignoring post-release tags
-        def parse_ver(v: str):
-            clean = "".join(c for c in v if c.isdigit() or c == ".")
-            return [int(x) for x in clean.split(".") if x]
-
-        current_ver = parse_ver(current_version_str)
+        current_version_str = __version__
+        current_ver = Version(current_version_str)
         cache_file = Path.home() / ".charm" / ".update_check.json"
 
         if cache_file.exists():
@@ -73,7 +64,7 @@ def check_for_updates():
             resp = client.get("https://pypi.org/pypi/charmos/json")
             if resp.status_code == 200:
                 latest_version_str = resp.json()["info"]["version"]
-                latest_ver = parse_ver(latest_version_str)
+                latest_ver = Version(latest_version_str)
 
                 cache_file.parent.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(json.dumps({"last_check": time.time()}))

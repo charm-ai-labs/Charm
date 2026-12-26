@@ -5,7 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import List
 
 import typer
 import yaml  # type: ignore
@@ -27,9 +27,6 @@ def get_valid_adapter_types() -> List[str]:
         return ["python", "crewai", "langchain", "langgraph", "openclaw", "node", "custom"]
 
 VALID_ADAPTER_TYPES = get_valid_adapter_types()
-
-# Latest supported version
-LATEST_VERSION = "0.4"
 
 
 def _check_absolute_paths(project_path: Path) -> list:
@@ -298,36 +295,6 @@ def _validate_adapter_type(config: CharmConfig) -> List[str]:
     return errors
 
 
-def _check_version_compatibility(config: CharmConfig) -> Dict[str, Any]:
-    """Check if charm.yaml version is compatible with SDK."""
-    yaml_version = config.version
-
-    # Extract major.minor from version
-    try:
-        version_parts = yaml_version.split(".")
-        if len(version_parts) >= 2:
-            yaml_major_minor = f"{version_parts[0]}.{version_parts[1]}"
-        else:
-            yaml_major_minor = yaml_version
-    except Exception:
-        yaml_major_minor = yaml_version
-
-    sdk_parts = CHARM_SDK_VERSION.split(".")
-    if len(sdk_parts) >= 2:
-        sdk_major_minor = f"{sdk_parts[0]}.{sdk_parts[1]}"
-    else:
-        sdk_major_minor = CHARM_SDK_VERSION
-
-    is_compatible = yaml_major_minor == sdk_major_minor
-
-    return {
-        "yaml_version": yaml_version,
-        "sdk_version": CHARM_SDK_VERSION,
-        "is_compatible": is_compatible,
-        "warning": not is_compatible
-    }
-
-
 def validate_command(path: str = typer.Argument(".", help="Path to the Charm project root")):
     """
     Validate the charm.yaml configuration and check code integrity.
@@ -358,13 +325,8 @@ def validate_command(path: str = typer.Argument(".", help="Path to the Charm pro
         )
     )
 
-    # Version Compatibility Check
-    version_info = _check_version_compatibility(config)
-    if version_info["warning"]:
-        console.print(f"[yellow]⚠ Warning: Using charm.yaml version '{version_info['yaml_version']}'[/yellow]")
-        console.print(f"[yellow]   SDK version is '{version_info['sdk_version']}'. Consider upgrading to latest '0.4.x'.[/yellow]")
-    else:
-        console.print(f"[dim]Version: charm.yaml {version_info['yaml_version']} (compatible with SDK {version_info['sdk_version']})[/dim]")
+    # CharmConfig has already validated the manifest format.
+    console.print(f"[dim]Manifest {config.version} · Charm SDK {CHARM_SDK_VERSION}[/dim]")
 
     # New UAC Field Validations
     console.print("\n[bold]Validating UAC Fields...[/bold]")

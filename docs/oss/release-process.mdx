@@ -98,19 +98,30 @@ Use TestPyPI before publishing a production package:
 1. Confirm the release branch is merged into `main`.
 2. Run the `Publish to TestPyPI` workflow manually.
 3. Confirm the workflow builds both package artifacts.
-4. Confirm the package appears on TestPyPI.
-5. Install from TestPyPI in a clean virtual environment:
+4. Download the `testpypi-dist` artifact from that run into an empty folder. Set `ARTIFACT_DIR` to its extracted directory. Check out the same source revision.
+5. Install the exact tested wheel in a clean environment. Use TestPyPI only for this wheel. Compare its bytes with the workflow output before installing dependencies from PyPI.
 
 ```bash
+set -eu
 python -m venv .venv-testpypi
 source .venv-testpypi/bin/activate
-python -m pip install --upgrade pip
-python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ charmos
-charm --help
+version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+wheel_dir=$(mktemp -d)
+python -m pip --isolated download --no-deps --only-binary=:all: --no-cache-dir \
+  --index-url https://test.pypi.org/simple/ --dest "$wheel_dir" "charmos==$version"
+wheel="$wheel_dir/charmos-$version-py3-none-any.whl"
+cmp "$wheel" "${ARTIFACT_DIR:?}/$(basename "$wheel")"
+python -m pip --isolated install --index-url https://pypi.org/simple/ "$wheel"
+python -m pip check
+python -c 'import charm, sys; assert charm.__version__ == sys.argv[1]' "$version"
+charm --version
+charm push --help
 ```
 
-TestPyPI is allowed to skip already-published files for the same version.
-If you need a fully fresh dry run, bump to the next release candidate version before testing.
+Confirm both `--draft` and `--release-notes` are present. Stop if a file differs.
+Use a fresh candidate version for changed files. Before tagging a stable
+release, remove the prerelease suffix in the package and lock file and
+repeat the dry run for that exact stable version.
 
 ## Production PyPI Release
 

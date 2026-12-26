@@ -92,6 +92,28 @@ jobs:
           python -m build
           python -m twine check dist/*
 
+      - name: Verify installed wheel and CLI in a clean environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/sdk-verify"
+          source "$RUNNER_TEMP/sdk-verify/bin/activate"
+          python -m pip install dist/*.whl
+          python -m pip check
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          import charm
+          from charm.cli.commands.validate import CHARM_SDK_VERSION
+          from charm.contracts.uac import is_compatible
+
+          release = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          assert release == charm.__version__ == CHARM_SDK_VERSION
+          assert is_compatible("0.4.2", release)
+          PY
+          COLUMNS=160 NO_COLOR=1 charm push --help > "$RUNNER_TEMP/charm-help"
+          grep -F -- '--draft' "$RUNNER_TEMP/charm-help"
+          grep -F -- '--release-notes' "$RUNNER_TEMP/charm-help"
+
   docs-validation:
     name: docs-validation
     runs-on: ubuntu-latest

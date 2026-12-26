@@ -502,7 +502,7 @@ wheels = [
 
 [[package]]
 name = "charmos"
-version = "0.6.1"
+version = "0.7.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
@@ -513,6 +513,7 @@ dependencies = [
     { name = "httpx" },
     { name = "jsonschema" },
     { name = "mcp" },
+    { name = "packaging" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "pyperclip" },
@@ -571,6 +572,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.30.0,<2" },
     { name = "mcp", marker = "extra == 'openclaw'", specifier = ">=1.30.0,<2" },
     { name = "mypy", marker = "extra == 'dev'" },
+    { name = "packaging", specifier = ">=23" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pyjwt", specifier = ">=2.14.0,<3" },
