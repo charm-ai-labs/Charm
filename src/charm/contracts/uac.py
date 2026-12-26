@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .openclaw_model import DEFAULT_OPENCLAW_MODEL as DEFAULT_OPENCLAW_MODEL
+from .openclaw_model import TERRA_MODEL
 
 
 class StoreAssets(BaseModel):
@@ -207,9 +208,11 @@ class RuntimeConfig(BaseModel):
         ):
             raise ValueError("Managed jobs require a supported platform runtime")
         if self.adapter.type in ("openclaw", "hermes") and (
-            self.lifecycle != "daemon" or "/" in self.managed_model or self.managed_model == DEFAULT_OPENCLAW_MODEL
+            self.lifecycle != "daemon"
+            or "/" in self.managed_model
+            or (self.adapter.type == "hermes" and self.managed_model == TERRA_MODEL)
         ):
-            raise ValueError("Managed engines require a daemon and a bare Chat Completions model alias")
+            raise ValueError("Managed engines require a daemon and a supported bare model alias")
         if self.adapter.type == "openclaw" and (
             self.config is None or self.config.model != self.managed_model
         ):

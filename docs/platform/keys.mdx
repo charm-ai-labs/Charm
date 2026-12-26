@@ -60,9 +60,11 @@ enable foreground job grants and approve the exact release, account and model.
 The conversation must belong to the same account and Agent and use that release.
 Unattended jobs, custom images and personal credentials are ineligible.
 
-For Hermes and OpenClaw use an approved bare Chat Completions model ID. OpenClaw
-also requires an identical explicit `runtime.config.model`. The default Responses
-model is ineligible for this pilot. Identical engine requests within a single
+For Hermes use an approved bare Chat Completions model ID. OpenClaw requires
+a bare model ID and the same explicit `runtime.config.model`. In this candidate
+OpenClaw can request `gpt-6.1-terra` only on a separately approved foreground
+Responses route. Use a private draft. A matching model name alone cannot
+authorize a request. Identical engine requests within a single
 job are treated as retries. For custom jobs keep using explicit operation UUIDs.
 
 A session ends with the job or after ten minutes, whichever comes first.
@@ -116,7 +118,10 @@ reply = managed.respond(
 
 The model can propose a function. Your application must validate its arguments
 and authorize any action separately. A listing in the gateway does not grant
-a Responses permit. The trial excludes native Hermes and OpenClaw adapters.
+a Responses permit. Native Hermes stays on Chat Completions. The OpenClaw
+pilot accepts inline text and paired function calls on a dedicated route.
+Keep conversation state on the client. Images, hosted tools, stored history,
+nonstandard service tiers and cache writes are outside this trial.
 
 ## Tool availability
 

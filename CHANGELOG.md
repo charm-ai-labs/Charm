@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow a managed OpenClaw draft to request Terra with a matching model and a separate foreground Responses approval. Existing defaults and personal credentials are unchanged. Hermes managed jobs still require a Chat Completions model.
+
 - Support stateless Responses calls and streaming on separately approved custom Staging routes. Add trial helpers for Brave Search, Serper, Browserless and JigsawStack. Hosted access and wallet settlement remain disabled by default.
 
 - Add opt-in Staging helpers for Tavily basic search and Firecrawl single-page reads with an approved Runner. No provider key is exposed to Agents.

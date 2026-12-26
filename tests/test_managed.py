@@ -130,11 +130,15 @@ def test_managed_conversation_jobs():
             for patch in [
                 {"lifecycle": "serverless"},
                 {"managed_model": "vendor/small"},
-                {"managed_model": "gpt-6.1-terra", "config": {"model": "gpt-6.1-terra"}},
             ]:
                 with pytest.raises(ValidationError):
                     RuntimeConfig.model_validate({**spec, **patch})
+        terra = {**spec, "managed_model": "gpt-6.1-terra", "config": {"model": "gpt-6.1-terra"}}
+        if engine == "hermes":
+            with pytest.raises(ValidationError):
+                RuntimeConfig.model_validate(terra)
         if engine == "openclaw":
+            assert RuntimeConfig.model_validate(terra).managed_model == "gpt-6.1-terra"
             with pytest.raises(ValidationError):
                 RuntimeConfig.model_validate({**spec, "config": {"model": "other"}})
 
