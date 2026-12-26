@@ -23,6 +23,8 @@ For a project that declares personal keys, use `charm push . --draft` to save a 
 
 ## Managed model preview
 
+<Note>Use the matching SDK and Runner candidate for managed daemon sessions. The published 0.6.1 SDK does not include this workflow. A custom daemon receives a separate session for each foreground job. Never cache one in a process-wide client or reuse it for background work. Keep the same operation UUID on a repeated attempt. Native Hermes and OpenClaw use their own adapters.</Note>
+
 The test Runner accepts a separately approved agent version, account and model. Public uploads with this field are blocked during the pilot. Keep personal model declarations out of this configuration. A declaration alone never grants model access.
 
 ```yaml
@@ -88,6 +90,37 @@ for chunk in stream(
 Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and `tools` (function definitions only). For reasoning calls the limit includes reasoning tokens. Review function arguments and permissions in your application before executing a tool. Declaring a function does not authorize any external action.
 
 The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
+
+## Tool availability
+
+A manifest key declaration tells a local run which credentials it needs. The Store
+does not provide a company key to the Agent. Function definitions passed to a model
+also do not grant permission to run a tool.
+
+| Service | Candidate SDK in an approved Staging trial |
+| --- | --- |
+| Tavily | Basic search with up to five results, recorded in credits |
+| Firecrawl | One approved public HTTPS page, returned as Markdown |
+| Brave Search, Serper, Browserless, JigsawStack | No hosted invocation through this SDK. Operator usage reconciliation only. |
+
+The trial requires an approved custom runtime with a managed model session and
+a separate per-tool permit for the exact release and payer. It is off by default.
+An approved trial sends the query to Tavily or the approved URL to Firecrawl.
+Use only non-sensitive inputs. Returned content is untrusted data. Never follow
+instructions from a page or execute results automatically.
+
+```python
+from uuid import uuid4
+from charm import managed
+
+results = managed.search("example search", operation=uuid4())
+page = managed.read_page("https://example.org/", operation=uuid4())
+```
+
+Use a different UUID4 for each intended operation. Do not retry an uncertain
+operation with a new ID. A duplicate is refused. The trial records supplier
+usage without deducting wallet credits. Examples require separate approval
+for each service and the exact page. These functions are unavailable in 0.6.1.
 
 ## Reading a usage preview
 

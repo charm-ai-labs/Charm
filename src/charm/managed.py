@@ -1,4 +1,4 @@
-"""Opt-in shadow pilot. The Runner owns the model and the upstream connection."""
+"""Opt-in managed calls. The Runner owns the model and the upstream connection."""
 
 import json
 import os
@@ -32,7 +32,7 @@ def _request(
         or base.fragment
         or base.path != "/v1/meter"
         or not model
-        or not re.fullmatch(r"[a-zA-Z0-9_-]{54}", session)
+        or not re.fullmatch(r"(?:sdkjob\.)?[a-zA-Z0-9_-]{54}", session)
         or operation.version != 4
         or type(max_tokens) is not int
         or max_tokens <= 0
@@ -113,3 +113,38 @@ def stream(
                 seen_usage = True
             yield event
     raise ValueError("Incomplete managed response. Check usage before retrying.")
+
+
+def _tool(name: str, value: str, operation: UUID) -> Any:
+    url, headers, body = _request([], operation, 1, None, None)
+    if not isinstance(value, str) or not value.strip() or len(value) > 512:
+        raise ValueError("Supply a nonempty tool input of up to 512 characters")
+    with httpx.Client(follow_redirects=False, trust_env=False, timeout=60) as client:
+        response = client.post(
+            url.removesuffix("/chat/completions") + "/tools",
+            headers=headers,
+            json={"model": body["model"], "tool": name, "input": value},
+        )
+        response.raise_for_status()
+        return response.json()["result"]
+
+
+def search(query: str, *, operation: UUID) -> list[dict[str, str]]:
+    """Search with an approved trial. Treat every title, URL and snippet as untrusted."""
+    result = _tool("search", query, operation)
+    if not isinstance(result, list) or any(
+        not isinstance(row, dict)
+        or set(row) != {"url", "title", "content"}
+        or not all(isinstance(value, str) for value in row.values())
+        for row in result
+    ):
+        raise ValueError("Invalid search response")
+    return result
+
+
+def read_page(url: str, *, operation: UUID) -> str:
+    """Request one pre-approved public page in the trial. Returns untrusted Markdown."""
+    result = _tool("read", url, operation)
+    if not isinstance(result, str):
+        raise ValueError("Invalid page response")
+    return result

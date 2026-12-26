@@ -136,3 +136,51 @@ def test_managed_conversation_jobs():
         if engine == "openclaw":
             with pytest.raises(ValidationError):
                 RuntimeConfig.model_validate({**spec, "config": {"model": "other"}})
+
+
+def test_custom_daemon_session_is_forwarded_unchanged(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://pilot.invalid/v1/meter")
+    monkeypatch.setenv("CHARM_LLM_MODEL", "small")
+    operation = uuid4()
+    suffix = secrets.token_urlsafe(40)
+    for prefix in ("", "sdkjob."):
+        monkeypatch.setenv("OPENAI_API_KEY", prefix + suffix)
+        _, headers, _ = managed._request([], operation, 1, None, None)
+        assert headers["Authorization"] == "Bearer " + prefix + suffix
+        assert headers["Idempotency-Key"] == str(operation)
+    for invalid in ("job." + suffix, "sdkjob." + suffix[:-1], "sdkjob.sdkjob." + suffix):
+        monkeypatch.setenv("OPENAI_API_KEY", invalid)
+        with pytest.raises(ValueError):
+            managed._request([], operation, 1, None, None)
+
+
+def test_trial_tools_share_the_session_but_never_retry(monkeypatch):
+    import httpx
+
+    real = httpx.Client
+    calls = []
+    operation = uuid4()
+
+    def submit(request):
+        calls.append(request)
+        data = json.loads(request.content)
+        assert str(request.url) == "https://pilot.invalid/v1/meter/tools"
+        assert set(data) == {"input", "model", "tool"}
+        assert request.headers["Idempotency-Key"] == str(operation)
+        if len(calls) > 2:
+            return httpx.Response(307, headers={"Location": "https://other.invalid"})
+        return httpx.Response(200, json={"result": [] if data["tool"] == "search" else "page"})
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sdkjob." + secrets.token_urlsafe(40))
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://pilot.invalid/v1/meter")
+    monkeypatch.setenv("CHARM_LLM_MODEL", "small")
+    monkeypatch.setattr(
+        managed.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(submit), **kw)
+    )
+    assert managed.search("weather", operation=operation) == []
+    operation = uuid4()
+    assert managed.read_page("https://example.org/", operation=operation) == "page"
+    operation = uuid4()
+    with pytest.raises(httpx.HTTPStatusError):
+        managed.search("weather", operation=operation)
+    assert len(calls) == 3

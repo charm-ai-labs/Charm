@@ -27,7 +27,7 @@ A research agent usually accepts:
 
 ## Runtime Notes
 
-Research agents often call external search, scraping, or browser tools. Declare required tool keys in `runtime.adapter.environment_variables` and avoid hardcoding credentials.
+Research agents often call external search, scraping, or browser tools. For trusted local runs only, declare required tool keys in `runtime.adapter.environment_variables` and avoid hardcoding credentials.
 
 Example:
 
@@ -49,9 +49,13 @@ charm validate .
 charm run . --json '{"query": "AI agent marketplaces", "depth": "detailed"}'
 ```
 
+For Store builds, remove personal keys and use supported connectors. The
+[candidate hosted tool trial](/platform/keys#tool-availability) requires a
+separately approved custom Agent. It cannot automatically provision this OpenClaw template.
+
 ## Publishing Checklist
 
 - Input schema is clear for non-technical users.
 - Output format is predictable.
-- Tool keys are declared in the manifest.
+- The Store build has no personal key requirements.
 - The agent handles missing or low-quality search results.
