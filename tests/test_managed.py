@@ -128,7 +128,8 @@ def test_managed_conversation_jobs():
                 RuntimeConfig.model_validate({**spec, **patch})
         if engine != "custom":
             for patch in [
-                {"lifecycle": "serverless"}, {"managed_model": "vendor/small"},
+                {"lifecycle": "serverless"},
+                {"managed_model": "vendor/small"},
                 {"managed_model": "gpt-6.1-terra", "config": {"model": "gpt-6.1-terra"}},
             ]:
                 with pytest.raises(ValidationError):
@@ -184,3 +185,70 @@ def test_trial_tools_share_the_session_but_never_retry(monkeypatch):
     with pytest.raises(httpx.HTTPStatusError):
         managed.search("weather", operation=operation)
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_responses_and_supplier_trials(monkeypatch, stream):
+    import httpx
+
+    requests = []
+    real = httpx.Client
+
+    def submit(request):
+        requests.append(request)
+        body = json.loads(request.content)
+        assert request.headers["Idempotency-Key"] and "sdkjob." in request.headers["Authorization"]
+        if request.url.path.endswith("/tools"):
+            results = {
+                "brave_search": [],
+                "serper_search": [],
+                "render": "<p>public</p>",
+                "sentiment": {"sentiment": "neutral", "emotion": "calm", "score": 0.1},
+            }
+            return httpx.Response(200, json={"result": results[body["tool"]]})
+        assert body["store"] is False and body["input"] == "hey" and body["max_output_tokens"] == 20
+        assert request.url.path == "/v1/meter/responses"
+        item = {
+            "model": "small",
+            "id": "resp_1",
+            "status": "completed",
+            "usage": {"input_tokens": 5},
+        }
+        if not stream:
+            return httpx.Response(200, json=item)
+        events = ["response.created", "response.completed"]
+        if len(requests) > 1:
+            events.pop()
+        return httpx.Response(
+            200,
+            text="".join(
+                "event: "
+                + kind
+                + "\ndata: "
+                + json.dumps({"sequence_number": i, "type": kind, "response": item})
+                + "\n\n"
+                for i, kind in enumerate(events)
+            ),
+        )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sdkjob." + secrets.token_urlsafe(40))
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://pilot.invalid/v1/meter")
+    monkeypatch.setenv("CHARM_LLM_MODEL", "small")
+    monkeypatch.setattr(
+        managed.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(submit), **kw)
+    )
+    if stream:
+        assert (
+            list(managed.stream_response("hey", operation=uuid4(), max_tokens=20))[-1]["type"]
+            == "response.completed"
+        )
+        with pytest.raises(ValueError, match="Incomplete"):
+            list(managed.stream_response("hey", operation=uuid4(), max_tokens=20))
+    else:
+        assert managed.respond("hey", operation=uuid4(), max_tokens=20)["id"] == "resp_1"
+    for vendor in ("brave", "serper"):
+        assert managed.search("demo", provider=vendor, operation=uuid4()) == []
+    with pytest.raises(ValueError):
+        managed.search("demo", provider="unknown", operation=uuid4())
+    assert managed.render_page("https://example.org/", operation=uuid4()) == "<p>public</p>"
+    assert managed.sentiment("hello", operation=uuid4())["emotion"] == "calm"

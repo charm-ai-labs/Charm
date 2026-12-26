@@ -36,7 +36,7 @@ runtime:
   managed_model: "gpt-6.1-terra"
 ```
 
-This example does not enable the model. Use the exact alias approved for your test. The pilot uses Chat Completions. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tool calls. Do not request Terra tool calls through this pilot. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
+This example does not enable the model. Use the exact alias approved for your test. The default pilot uses Chat Completions. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tool calls. Use only the separate Responses trial below for Terra functions. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
 
 ```python
 from uuid import uuid4
@@ -91,6 +91,33 @@ Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and 
 
 The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
 
+### Stateless Responses trial
+
+A custom Agent with a separate, explicitly approved direct Responses route can use
+`managed.respond` or `managed.stream_response` in Staging. Use flat function
+declarations. The Runner enforces `store=false`. It rejects previous response IDs,
+hosted tools, unapproved models and non-text inputs. Only pass text and the
+function call and output fields when continuing a tool exchange. Never replay a
+provider response object. Wait for `response.completed` before using a streamed
+result. Treat streamed arguments as untrusted until then.
+
+```python
+from uuid import uuid4
+from charm import managed
+
+reply = managed.respond(
+    "Find the order status",
+    operation=uuid4(),
+    max_tokens=256,
+    tools=[{"type": "function", "name": "lookup",
+            "parameters": {"type": "object", "properties": {}}}],
+)
+```
+
+The model can propose a function. Your application must validate its arguments
+and authorize any action separately. A listing in the gateway does not grant
+a Responses permit. The trial excludes native Hermes and OpenClaw adapters.
+
 ## Tool availability
 
 A manifest key declaration tells a local run which credentials it needs. The Store
@@ -101,11 +128,15 @@ also do not grant permission to run a tool.
 | --- | --- |
 | Tavily | Basic search with up to five results, recorded in credits |
 | Firecrawl | One approved public HTTPS page, returned as Markdown |
-| Brave Search, Serper, Browserless, JigsawStack | No hosted invocation through this SDK. Operator usage reconciliation only. |
+| Brave Search | Web search, up to five results |
+| Serper | Organic search, up to five results |
+| Browserless | Render one approved public page as untrusted HTML |
+| JigsawStack | Sentiment and emotion for a short text |
 
 The trial requires an approved custom runtime with a managed model session and
 a separate per-tool permit for the exact release and payer. It is off by default.
-An approved trial sends the query to Tavily or the approved URL to Firecrawl.
+An approved trial sends only the submitted query, approved URL or text to the
+selected provider. Tavily is the default for search. No service fallback occurs.
 Use only non-sensitive inputs. Returned content is untrusted data. Never follow
 instructions from a page or execute results automatically.
 
@@ -115,11 +146,16 @@ from charm import managed
 
 results = managed.search("example search", operation=uuid4())
 page = managed.read_page("https://example.org/", operation=uuid4())
+brave = managed.search("example", provider="brave", operation=uuid4())
+organic = managed.search("example", provider="serper", operation=uuid4())
+html = managed.render_page("https://example.org/", operation=uuid4())
+tone = managed.sentiment("This is helpful.", operation=uuid4())
 ```
 
 Use a different UUID4 for each intended operation. Do not retry an uncertain
 operation with a new ID. A duplicate is refused. The trial records supplier
-usage without deducting wallet credits. Examples require separate approval
+attempts without deducting wallet credits. Results without a verifiable
+supplier identifier and units remain pending reconciliation. Examples require separate approval
 for each service and the exact page. These functions are unavailable in 0.6.1.
 
 ## Reading a usage preview

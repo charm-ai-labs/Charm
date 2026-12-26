@@ -129,9 +129,12 @@ def _tool(name: str, value: str, operation: UUID) -> Any:
         return response.json()["result"]
 
 
-def search(query: str, *, operation: UUID) -> list[dict[str, str]]:
+def search(query: str, *, operation: UUID, provider: str = "tavily") -> list[dict[str, str]]:
     """Search with an approved trial. Treat every title, URL and snippet as untrusted."""
-    result = _tool("search", query, operation)
+    names = {"tavily": "search", "brave": "brave_search", "serper": "serper_search"}
+    if provider not in names:
+        raise ValueError("Unsupported search provider")
+    result = _tool(names[provider], query, operation)
     if not isinstance(result, list) or any(
         not isinstance(row, dict)
         or set(row) != {"url", "title", "content"}
@@ -148,3 +151,129 @@ def read_page(url: str, *, operation: UUID) -> str:
     if not isinstance(result, str):
         raise ValueError("Invalid page response")
     return result
+
+
+def render_page(url: str, *, operation: UUID) -> str:
+    """Return untrusted HTML for an approved URL via Browserless. Never execute it."""
+    value = _tool("render", url, operation)
+    if not isinstance(value, str):
+        raise ValueError("Invalid rendered page")
+    return value
+
+
+def sentiment(text: str, *, operation: UUID) -> dict[str, Any]:
+    """Request one JigsawStack sentiment analysis for non-sensitive text."""
+    value = _tool("sentiment", text, operation)
+    if not isinstance(value, dict) or set(value) != {"emotion", "sentiment", "score"}:
+        raise ValueError("Invalid sentiment response")
+    return value
+
+
+def _response_request(
+    prompt: str | list[dict[str, Any]],
+    operation: UUID,
+    max_tokens: int,
+    tools: list[dict[str, Any]] | None,
+    reasoning_effort: str | None,
+) -> tuple[str, dict[str, str], dict[str, Any]]:
+    url, headers, params = _request([], operation, max_tokens, tools, reasoning_effort)
+    if not prompt or not isinstance(prompt, (str, list)):
+        raise ValueError("Expected a text prompt or message list")
+    data = {
+        "input": prompt,
+        "store": False,
+        "max_output_tokens": max_tokens,
+        "model": params["model"],
+    }
+    if tools:
+        data["tools"] = tools
+    if reasoning_effort:
+        data["reasoning"] = {"effort": reasoning_effort}
+    return url.removesuffix("/chat/completions") + "/responses", headers, data
+
+
+def respond(
+    prompt: str | list[dict[str, Any]],
+    *,
+    operation: UUID,
+    max_tokens: int,
+    tools: list[dict[str, Any]] | None = None,
+    reasoning_effort: str | None = None,
+) -> dict:
+    """Use a stateless Responses permit. Function declarations never execute tools."""
+    url, headers, data = _response_request(prompt, operation, max_tokens, tools, reasoning_effort)
+    with httpx.Client(follow_redirects=False, trust_env=False, timeout=120) as client:
+        response = client.post(url, headers=headers, json=data)
+        response.raise_for_status()
+        result = response.json()
+        if (
+            not isinstance(result, dict)
+            or result.get("status") != "completed"
+            or result.get("model") != data["model"]
+            or not isinstance(result.get("usage"), dict)
+        ):
+            raise ValueError("Incomplete managed response")
+        return result
+
+
+def stream_response(
+    prompt: str | list[dict[str, Any]],
+    *,
+    operation: UUID,
+    max_tokens: int,
+    tools: list[dict[str, Any]] | None = None,
+    reasoning_effort: str | None = None,
+) -> Iterator[dict]:
+    """Yield Responses events. Only the final verified event indicates completion."""
+    url, headers, data = _response_request(prompt, operation, max_tokens, tools, reasoning_effort)
+    data["stream"] = True
+    seq = 0
+    name = ""
+    response_id = None
+    with (
+        httpx.Client(follow_redirects=False, trust_env=False, timeout=120) as client,
+        client.stream("POST", url, headers=headers, json=data) as response,
+    ):
+        response.raise_for_status()
+        for line in response.iter_lines():
+            if not line or line.startswith(":"):
+                continue
+            if line.startswith("event:") and not name:
+                name = line[6:].strip()
+                continue
+            if not line.startswith("data:"):
+                break
+            event = json.loads(line[5:])
+            if (
+                not isinstance(event, dict)
+                or type(event.get("sequence_number")) is not int
+                or event["sequence_number"] != seq
+                or not name
+                or event.get("type") != name
+                or name in ("response.failed", "response.incomplete", "error")
+                or event.get("error")
+            ):
+                break
+            if (seq == 0) != (name == "response.created"):
+                break
+            if name in ("response.created", "response.completed"):
+                item = event.get("response")
+                if not isinstance(item, dict) or item.get("model") != data["model"]:
+                    break
+                if not seq:
+                    response_id = item.get("id")
+                    if not isinstance(response_id, str) or not response_id.startswith("resp_"):
+                        break
+                elif (
+                    item.get("id") == response_id
+                    and item.get("status") == "completed"
+                    and isinstance(item.get("usage"), dict)
+                ):
+                    yield event
+                    return
+                else:
+                    break
+            yield event
+            name = ""
+            seq += 1
+    raise ValueError("Incomplete managed response. Check usage before retrying.")
