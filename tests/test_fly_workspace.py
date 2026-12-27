@@ -99,3 +99,71 @@ def test_lookup_failure_does_not_provision(monkeypatch):
 
     assert "verify daemon record" in asyncio.run(run())[-1]
     backend.api.create_volume.assert_not_called()
+
+
+@pytest.mark.parametrize("state", ["missing", "stopped", "changed", "started"])
+def test_restart_must_confirm_current_workspace(monkeypatch, state):
+    backend, machine = workspace(monkeypatch)
+    client = MagicMock()
+    after = dict(machine, state="started")
+    if state == "missing":
+        after = None
+    elif state == "changed":
+        after["id"] = "replacement"
+    elif state == "stopped":
+        after["state"] = state
+    backend.api.get_machine.side_effect = [machine, after]
+    backend._bring_machine_to_started = AsyncMock(return_value=(True, ""))
+    result = asyncio.run(backend.control_machine(client, "a", "u", "restart"))
+    assert result["success"] is (state == "started")
+    assert client.table.called is (state == "started")
+
+
+def test_automatic_start_does_not_restart_concurrently_started_machine(monkeypatch):
+    backend, machine = workspace(monkeypatch)
+    machine["state"] = "started"
+    result = asyncio.run(backend.control_machine(MagicMock(), "a", "u", "restart", expected_machine_id="vm"))
+    assert result["success"]
+    backend.api.restart_machine.assert_not_awaited()
+
+
+def test_manual_restart_waits_before_claiming_success(monkeypatch):
+    backend, machine = workspace(monkeypatch)
+    machine["state"] = "started"
+    backend.api.restart_machine.return_value = True
+    backend._wait_for_started = AsyncMock(return_value=False)
+    client = MagicMock()
+    assert not asyncio.run(backend.control_machine(client, "a", "u", "restart"))["success"]
+    client.table.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["paused", "unknown", "stopped", "running"])
+def test_dispatch_checks_pause_and_observer_before_work(monkeypatch, status):
+    backend, machine = workspace(monkeypatch)
+    machine["state"] = "started"
+    machine["config"]["env"]["CHARM_BOOTSTRAP_SCRIPT"] = backend._generate_bootstrap_script()
+    backend._load_daemon_record.return_value = ("vm", "disk", status)
+    backend._wait_for_health = AsyncMock(return_value=True)
+    backend._dispatch_job = MagicMock()
+    client = MagicMock()
+    query = client.table.return_value.update.return_value
+    query.eq.return_value = query
+    query.execute.return_value.data = []
+    observer = AsyncMock(side_effect=RuntimeError("private-provider-data"))
+    cfg = SimpleNamespace(agent_id="a", image=None, env_vars={"CHARM_USER_ID": "u"},
+                          supabase_client=client, resource_observer=observer)
+
+    async def run():
+        return [event async for event in backend.stream_logs(cfg)]
+
+    events = asyncio.run(run())
+    assert "private-provider-data" not in str(events)
+    backend._dispatch_job.assert_not_called()
+    if status == "running":
+        observer.assert_awaited_once_with("fly", "example", "vm", "disk")
+    elif status == "stopped":
+        query.eq.assert_any_call("status", "stopped")
+        observer.assert_not_called()
+    else:
+        backend.api.get_machine.assert_not_called()
+        observer.assert_not_called()

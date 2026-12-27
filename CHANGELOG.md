@@ -6,7 +6,9 @@
 
 - Report the installed package version consistently in Python and in the CLI. Validate the manifest format independently. Existing `0.4.x` manifests need no version change. Detect the final release when upgrading from a release candidate.
 
-- Allow a managed OpenClaw draft to request Terra with a matching model and a separate foreground Responses approval. Existing defaults and personal credentials are unchanged. Hermes managed jobs still require a Chat Completions model.
+- Confirm the exact workspace before resuming a daemon. Respect manual pauses. Let the host record a managed execution without serializing the callback into an Agent.
+
+- Allow a managed OpenClaw draft to request the reviewed Terra, Sol or Astra IDs with a matching model and a separate foreground Responses approval. Existing defaults and personal credentials are unchanged. Hermes managed jobs still require a Chat Completions model.
 
 - Support stateless Responses calls and streaming on separately approved custom Staging routes. Add trial helpers for Brave Search, Serper, Browserless and JigsawStack. Hosted access and wallet settlement remain disabled by default.
 

@@ -382,7 +382,7 @@ class FlyIoBackend(ExecutionBackend):
                             open(marker,"w").close()
                             emit(json.dumps({"type":"status","content":"Agent bundle ready."}))
                         except Exception as e:
-                            emit(json.dumps({"type":"error","content":"Bundle setup failed: "+str(e)}))
+                            emit(json.dumps({"type":"error","content":"Bundle setup failed"}))
                             return
                     base_env={k:v for k,v in os.environ.items() if not k.endswith("_ACCESS_TOKEN") and not k.startswith("NANGO_") and k not in {"CHARM_NANGO_MCP_URL","CHARM_NANGO_SESSION_TOKEN"}}
                     env={**base_env,**xenv,"CHARM_WORKSPACE_DIR":ws}
@@ -488,7 +488,7 @@ class FlyIoBackend(ExecutionBackend):
                         emit(json.dumps({"type":"internal_run_finished","content":{"exit_code":proc.returncode}}))
                     except BrokenPipeError:pass
                     except Exception as e:
-                        emit(json.dumps({"type":"error","content":str(e)}))
+                        emit(json.dumps({"type":"error","content":"Daemon execution failed"}))
             print("[Charm Daemon] Listening on :8000",flush=True)
             ThreadingHTTPServer(("0.0.0.0",8000),H).serve_forever()
         """).strip()
@@ -536,8 +536,8 @@ class FlyIoBackend(ExecutionBackend):
                     "db_status": db_status,
                 }
         except Exception as e:
-            logger.error("Error getting machine status: %s", e)
-            return {"available": True, "exists": True, "error": str(e)}
+            logger.error("Error getting machine status: %s", type(e).__name__)
+            return {"available": False, "error": "Cannot confirm daemon state"}
 
     async def control_machine(
         self, supabase_client, agent_id: str, user_id: str, action: str, *, expected_machine_id: Optional[str] = None
@@ -589,12 +589,20 @@ class FlyIoBackend(ExecutionBackend):
                 elif action == "restart":
                     current_state = machine.get("state")
                     if current_state == "started":
+                        if expected_machine_id is not None:
+                            return {"success": True, "action": "already_started"}
                         restarted = await api.restart_machine(session, machine_id)
+                        if restarted:
+                            restarted = await self._wait_for_started(session, machine_id)
                     elif current_state in ("stopped", "suspended", "created"):
                         restarted, _ = await self._bring_machine_to_started(session, machine_id)
                     else:
                         return {"success": False, "error": "Machine state not ready for restart"}
                     if restarted:
+                        verified = await api.get_machine(session, machine_id)
+                        if (not verified or verified.get("state") != "started"
+                                or not _matches_workspace(verified, machine_id, volume_id, agent_id, user_id)):
+                            return {"success": False, "error": "Cannot confirm restarted workspace"}
                         restarted = bool(tracked(supabase_client.table("daemon_machines").update(
                             {"status": "running", "updated_at": "now()"}
                         )).data)
@@ -806,13 +814,17 @@ class FlyIoBackend(ExecutionBackend):
         machine_id: Optional[str] = None
         volume_id: Optional[str] = None
         machine_just_provisioned = False
+        db_status: Optional[str] = None
 
         if config.supabase_client:
             user_id = config.env_vars.get("CHARM_USER_ID", "local")
             try:
-                machine_id, volume_id, _ = self._load_daemon_record(config.supabase_client, config.agent_id, user_id)
+                machine_id, volume_id, db_status = self._load_daemon_record(config.supabase_client, config.agent_id, user_id)
             except RuntimeError:
                 yield sse_pack("error", "Could not verify daemon record. Please retry.")
+                return
+            if machine_id and db_status not in ("running", "started", "stopped"):
+                yield sse_pack("error", "Resume the paused agent first." if db_status == "paused" else "Cannot confirm daemon state.")
                 return
             logger.info("[Fly.io] Loaded daemon record: machine=%s volume=%s", machine_id, volume_id)
 
@@ -938,10 +950,35 @@ class FlyIoBackend(ExecutionBackend):
                     yield sse_pack("error", f"Failed to refresh daemon handler: {refresh_err}")
                     return
                 machine = await self.api.get_machine(session, machine_id)
-                if not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id):
+                if (not machine or not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id)
+                        or (config.image and "@sha256:" in config.image and not _matches_image(machine, config.image))):
                     yield sse_pack("error", "Daemon workspace needs reconciliation")
                     return
 
+            # Recheck ownership and pin the exact stopped record when resuming
+            # an automatically stopped machine. A concurrent pause must win.
+            if db_status == "stopped":
+                try:
+                    if config.supabase_client is None:
+                        raise RuntimeError()
+                    resumed = (config.supabase_client.table("daemon_machines")
+                               .update({"status": "running", "updated_at": "now()"})
+                               .eq("agent_id", config.agent_id).eq("user_id", user_id)
+                               .eq("fly_machine_id", machine_id).eq("fly_volume_id", volume_id)
+                               .eq("status", "stopped").execute())
+                    if not resumed.data:
+                        raise RuntimeError()
+                except Exception:
+                    yield sse_pack("error", "Cannot confirm resumed workspace")
+                    return
+
+            observer = getattr(config, "resource_observer", None)
+            if observer is not None:
+                try:
+                    await observer("fly", self.app_name, machine_id, volume_id)
+                except Exception:
+                    yield sse_pack("error", "Cannot verify daemon resource assignment")
+                    return
             # Dispatch the job and stream results back
             if config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH"):
                 logger.info("[Fly.io] Dispatching rollback restore job to machine %s", machine_id)
@@ -1189,8 +1226,7 @@ class FlyIoBackend(ExecutionBackend):
                 url, headers=headers, json=payload, timeout=job_timeout
             ) as resp:
                 if resp.status != 200:
-                    text = await resp.text()
-                    yield sse_pack("error", f"Daemon job dispatch failed ({resp.status}): {text}")
+                    yield sse_pack("error", f"Daemon job dispatch failed ({resp.status})")
                     return
 
                 # Stream SSE events, buffering across chunk boundaries
@@ -1206,8 +1242,8 @@ class FlyIoBackend(ExecutionBackend):
         except asyncio.TimeoutError:
             yield sse_pack("error", "Daemon agent job timed out.")
         except Exception as exc:
-            logger.error("[Fly.io] Job dispatch error for machine %s: %s", machine_id, exc)
-            yield sse_pack("error", f"Daemon dispatch error: {exc}")
+            logger.error("[Fly.io] Job dispatch error (%s)", type(exc).__name__)
+            yield sse_pack("error", "Daemon dispatch failed")
         finally:
             self._running_jobs.pop(config.run_id, None)
 

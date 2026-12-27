@@ -7,7 +7,7 @@ import time
 import uuid
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from .backend.base import RunConfig
+from .backend.base import ResourceObserver, RunConfig
 from .backend.docker import DockerBackend
 from .cancellation import stream_with_cancellation
 from .protocol import sse_pack
@@ -148,6 +148,7 @@ class CharmDockerExecutor:
         lifecycle: str = "serverless",
         timeout_seconds: Optional[int] = None,
         skills: Optional[List[Dict[str, Any]]] = None,
+        resource_observer: Optional[ResourceObserver] = None,
     ) -> AsyncGenerator[str, None]:
         skills = skills or []
         run_timestamp = int(time.time())
@@ -281,6 +282,7 @@ class CharmDockerExecutor:
             lifecycle=lifecycle,
             timeout_seconds=timeout_seconds,
             supabase_client=supabase_client,
+            resource_observer=resource_observer,
         )
 
         try:

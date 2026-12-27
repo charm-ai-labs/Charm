@@ -256,3 +256,21 @@ def test_responses_and_supplier_trials(monkeypatch, stream):
         managed.search("demo", provider="unknown", operation=uuid4())
     assert managed.render_page("https://example.org/", operation=uuid4()) == "<p>public</p>"
     assert managed.sentiment("hello", operation=uuid4())["emotion"] == "calm"
+
+
+@pytest.mark.parametrize("model", ["gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"])
+def test_managed_responses_protocol(model):
+    from charm.contracts.openclaw_model import configure_openclaw_model
+
+    config = {}
+    spec = {"managed_model": model, "config": {"model": model}, "lifecycle": "daemon"}
+    RuntimeConfig.model_validate(dict(spec, adapter={"type": "openclaw"}))
+    with pytest.raises(ValidationError):
+        RuntimeConfig.model_validate(dict(spec, adapter={"type": "hermes"}))
+    for provider in ("openai", "litellm"):
+        configure_openclaw_model(config, model, "https://example.invalid", "job." + secrets.token_urlsafe(40), provider)
+        route = config["models"]["providers"][provider]
+        assert route["api"] == "openai-responses" and route["models"][0]["id"] == model
+        configure_openclaw_model(config, model, "https://example.invalid", secrets.token_urlsafe(40), provider)
+        expected = "openai-responses" if model == "gpt-6.1-terra" else "openai-completions"
+        assert config["models"]["providers"][provider]["api"] == expected

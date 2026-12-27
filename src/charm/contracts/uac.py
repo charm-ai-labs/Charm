@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .openclaw_model import DEFAULT_OPENCLAW_MODEL as DEFAULT_OPENCLAW_MODEL
-from .openclaw_model import TERRA_MODEL
+from .openclaw_model import MANAGED_RESPONSES_MODELS
 
 
 class StoreAssets(BaseModel):
@@ -211,7 +211,7 @@ class RuntimeConfig(BaseModel):
         if self.adapter.type in ("openclaw", "hermes") and (
             self.lifecycle != "daemon"
             or "/" in self.managed_model
-            or (self.adapter.type == "hermes" and self.managed_model == TERRA_MODEL)
+            or (self.adapter.type == "hermes" and self.managed_model in MANAGED_RESPONSES_MODELS)
         ):
             raise ValueError("Managed engines require a daemon and a supported bare model alias")
         if self.adapter.type == "openclaw" and (

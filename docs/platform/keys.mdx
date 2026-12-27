@@ -36,7 +36,7 @@ runtime:
   managed_model: "gpt-6.1-terra"
 ```
 
-This example does not enable the model. Use the exact alias approved for your test. The default pilot uses Chat Completions. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tool calls. Use only the separate Responses trial below for Terra functions. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
+This declaration requests a model. It cannot enable one. For the managed Terra example above use the separate Responses trial below. To try the Chat Completions examples, first replace the model with the exact Chat alias approved for your test. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
 
 ```python
 from uuid import uuid4
@@ -62,8 +62,10 @@ Unattended jobs, custom images and personal credentials are ineligible.
 
 For Hermes use an approved bare Chat Completions model ID. OpenClaw requires
 a bare model ID and the same explicit `runtime.config.model`. In this candidate
-OpenClaw can request `gpt-6.1-terra` only on a separately approved foreground
-Responses route. Use a private draft. A matching model name alone cannot
+OpenClaw can request `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6.2-sol`,
+`gpt-6.2-astra` or `gpt-6.3-astra` on a separately approved foreground
+Responses route for that exact model. These names describe the candidate
+protocol and imply no availability. Managed Hermes uses Chat and rejects these five IDs. Use a private draft. A matching model name alone cannot
 authorize a request. Identical engine requests within a single
 job are treated as retries. For custom jobs keep using explicit operation UUIDs.
 
