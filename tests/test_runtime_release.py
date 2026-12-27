@@ -41,3 +41,20 @@ def test_private_runtime_build_does_not_publish_community_packages_by_default():
     assert "runner-base@$BASE_DIGEST" in script
     assert "ghcr.io/$owner/charm-base:sha-$SDK_SHA" in script
     assert ":latest" not in script
+
+
+def test_staging_dispatch_waits_for_all_runtime_inputs():
+    workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+    build = yaml.safe_load((workflows / "deploy-staging.yml").read_text())
+    dispatch = yaml.safe_load((workflows / "trigger-runner.yml").read_text())
+    assert set(dispatch.get("on", dispatch.get(True))) == {"workflow_call"}
+    assert "pyproject.toml" in build.get("on", build.get(True))["push"]["paths"]
+    assert build["jobs"]["notify-runner"]["needs"] == "build-runtimes"
+    assert build["jobs"]["notify-runner"]["uses"] == "./.github/workflows/trigger-runner.yml"
+    assert build["jobs"]["build-runtimes"]["if"] == "github.ref == 'refs/heads/main'"
+    script = build["jobs"]["build-runtimes"]["steps"][-1]["run"]
+    assert "base langchain crewai openclaw" in script
+    assert "git ls-tree HEAD -- src docker pyproject.toml" in script
+    assert "io.charmos.runtime.inputs=$inputs" in script
+    assert "org.opencontainers.image.revision=$GITHUB_SHA" in script
+    assert "BASE_IMAGE=$prefix/runner-base:staging" in script

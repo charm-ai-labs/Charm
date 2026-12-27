@@ -33,6 +33,12 @@ The Python SDK package is published as `charmos` on PyPI.
 
 The Core CI workflow builds the base, LangChain, CrewAI, and OpenClaw images so adapter-specific build failures are visible before a release. Publishing the SDK package to PyPI, publishing runtime images, and deploying the Runner API and Interactive Worker are separate workflows. Verify the runtime image build and the Runner deployment results separately when a change crosses these boundaries.
 
+Staging builds all four images before notifying the Runner. Each image records the SDK
+revision and a fingerprint of the tracked `src`, `docker` and `pyproject.toml` inputs.
+A documentation-only commit can reuse the same runtime inputs. If publication stops
+partway through, rerun **Build Runtime Images (Staging)** on `main` before promoting.
+A package tag alone does not redeploy Staging.
+
 Production runtime publication is manual. After a main staging candidate passes, run
 **Build Runtime Images (Production)** on `main` with its full SDK commit SHA. The workflow
 requires that commit to belong to main, verifies image revision labels and MCP compatibility,
