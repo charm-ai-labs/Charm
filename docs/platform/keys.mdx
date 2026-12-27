@@ -23,9 +23,11 @@ For a project that declares personal keys, use `charm push . --draft` to save a 
 
 ## Managed model preview
 
-<Note>Use the matching SDK and Runner candidate for managed daemon sessions. The published 0.6.1 SDK does not include this workflow. A custom daemon receives a separate session for each foreground job. Never cache one in a process-wide client or reuse it for background work. Keep the same operation UUID on a repeated attempt. Native Hermes and OpenClaw use their own adapters.</Note>
+<Note>Managed calls require the candidate SDK and a matching Runner. SDK 0.6.1 does not include these helpers. Public uploads with `runtime.managed_model` are blocked during the pilot.</Note>
 
-The test Runner accepts a separately approved agent version, account and model. Public uploads with this field are blocked during the pilot. Keep personal model declarations out of this configuration. A declaration alone never grants model access.
+Set `runtime.managed_model` to the exact model approved for your account and Agent version. Omit personal model and tool keys. Each new draft needs its own approval, even if you keep the same model. Never print, save or forward session credentials.
+
+The session ends with the run or after ten minutes, whichever comes first. For a custom Agent, generate one UUID4 per intended operation. Keep it if you retry that operation. After a timeout or interrupted stream, check [usage](#reading-a-usage-preview) before retrying. A fresh ID can create a second billable request.
 
 ```yaml
 runtime:
@@ -36,7 +38,40 @@ runtime:
   managed_model: "gpt-6.1-terra"
 ```
 
-This declaration requests a model. It cannot enable one. For the managed Terra example above use the separate Responses trial below. To try the Chat Completions examples, first replace the model with the exact Chat alias approved for your test. These examples require an approved reasoning route. For the text pilot, use a new UUID for each logical call and retain it for that call. Do not retry an uncertain response with a fresh identifier.
+### Stateless Responses trial
+
+The Terra example above requires an approved Responses route in Staging.
+Use `managed.respond` or `managed.stream_response`. Use flat function
+declarations. The Runner enforces `store=false`. It rejects previous response IDs,
+hosted tools, unapproved models and non-text inputs. Only pass text and the
+function call and output fields when continuing a tool exchange. Never replay a
+provider response object. Wait for `response.completed` before using a streamed
+result. Validate all function arguments before execution.
+
+```python
+from uuid import uuid4
+from charm import managed
+
+operation = uuid4()
+reply = managed.respond(
+    "Find the order status",
+    operation=operation,
+    max_tokens=256,
+    tools=[{"type": "function", "name": "lookup",
+            "parameters": {"type": "object", "properties": {}}}],
+)
+```
+
+The model can propose a function. Your application must authorize any action
+separately. A model listing alone does not grant access. Native Hermes stays
+on Chat Completions. The OpenClaw pilot accepts inline text and paired
+function calls on a dedicated route.
+Keep conversation state on the client. Images, hosted tools, stored history,
+nonstandard service tiers and cache writes are outside this trial.
+
+### Chat Completions
+
+For `complete` and `stream`, replace the Terra ID in the manifest with the exact model approved for Chat Completions. These examples also require reasoning support.
 
 ```python
 from uuid import uuid4
@@ -51,6 +86,26 @@ result = complete(
 )
 print(result["choices"][0]["message"]["content"])
 ```
+
+### Streaming and optional capabilities
+
+This example streams Chat Completions. Only approved routes can use streaming, reasoning or function calls. Each call uses one operation ID. Consume all events, including the final usage event. An interrupted response can contain partial text. Check its status before starting another call.
+
+```python
+from uuid import uuid4
+from charm.managed import stream
+
+for chunk in stream(
+    [{"role": "user", "content": "Reply with one short greeting."}],
+    operation=uuid4(),
+    max_tokens=512,
+    reasoning_effort="low",
+):
+    for choice in chunk["choices"]:
+        print(choice["delta"].get("content") or "", end="")
+```
+
+Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and `tools` (function definitions only). For reasoning calls the limit includes reasoning tokens. Review function arguments and permissions in your application before executing a tool. Declaring a function does not authorize any external action.
 
 ### Persistent agents
 
@@ -69,61 +124,9 @@ protocol and imply no availability. Managed Hermes uses Chat and rejects these f
 authorize a request. Identical engine requests within a single
 job are treated as retries. For custom jobs keep using explicit operation UUIDs.
 
-A session ends with the job or after ten minutes, whichever comes first.
+A custom daemon receives a separate session for each foreground job. Never cache it in a process-wide client or reuse it for background work.
 Never write session credentials into settings, a workspace, logs or a backup.
 Leave `managed_model` out to keep existing local behavior.
-
-### Streaming and optional capabilities
-
-Only approved routes can use streaming, reasoning or function calls. Each call uses one operation ID. Consume all events, including the final usage event. An interrupted response can contain partial text. Check its status before starting another call.
-
-```python
-from uuid import uuid4
-from charm.managed import stream
-
-for chunk in stream(
-    [{"role": "user", "content": "Reply with one short greeting."}],
-    operation=uuid4(),
-    max_tokens=512,
-    reasoning_effort="low",
-):
-    for choice in chunk["choices"]:
-        print(choice["delta"].get("content") or "", end="")
-```
-
-Both helpers accept optional `reasoning_effort` (`low`, `medium` or `high`) and `tools` (function definitions only). For reasoning calls the limit includes reasoning tokens. Review function arguments and permissions in your application before executing a tool. Declaring a function does not authorize any external action.
-
-The short-lived session expires within ten minutes or when the run ends. Never print, persist or forward session variables. A missing approval, an exhausted limit or an incomplete provider response can stop the request. Check the usage preview before attempting another call. Pending usage is held for review for up to 24 hours. Preview credits have no effect on wallet charges or payouts.
-
-### Stateless Responses trial
-
-A custom Agent with a separate, explicitly approved direct Responses route can use
-`managed.respond` or `managed.stream_response` in Staging. Use flat function
-declarations. The Runner enforces `store=false`. It rejects previous response IDs,
-hosted tools, unapproved models and non-text inputs. Only pass text and the
-function call and output fields when continuing a tool exchange. Never replay a
-provider response object. Wait for `response.completed` before using a streamed
-result. Treat streamed arguments as untrusted until then.
-
-```python
-from uuid import uuid4
-from charm import managed
-
-reply = managed.respond(
-    "Find the order status",
-    operation=uuid4(),
-    max_tokens=256,
-    tools=[{"type": "function", "name": "lookup",
-            "parameters": {"type": "object", "properties": {}}}],
-)
-```
-
-The model can propose a function. Your application must validate its arguments
-and authorize any action separately. A listing in the gateway does not grant
-a Responses permit. Native Hermes stays on Chat Completions. The OpenClaw
-pilot accepts inline text and paired function calls on a dedicated route.
-Keep conversation state on the client. Images, hosted tools, stored history,
-nonstandard service tiers and cache writes are outside this trial.
 
 ## Tool availability
 
@@ -173,9 +176,20 @@ unavailable in 0.6.1.
 
 ## Reading a usage preview
 
-Expand **Usage details** to see the rate revision and USD per million tokens. Count uncached input, cached input and output once each. For example, at illustrative rates of $0.15 for input and $0.60 for output, 12 uncached input tokens and 2 output tokens cost $0.000003, or 0.003 preview credits. The preview uses 1,000 credits per USD. Rates can vary by model and revision.
+In Studio, select the Agent and open **Usage**. If managed reporting is enabled, check the UTC month and report label. **No wallet charges** means the displayed credits are a preview. **Wallet ledger** shows actual credit activity. A preview does not change the user's balance or creator earnings.
 
-Supplier discounts do not change the rate for a completed request. Legacy usage estimates, a preview credit and a wallet payment are separate records. Only a confirmed, delivered call counts toward net preview credits. A released or expired hold is excluded. A refund reverses the preview charge. Tool execution can incur a separate provider cost.
+| What you see | How to read it |
+| --- | --- |
+| Pending review / Credits held | A model call can wait up to 24 hours for verification. Held credits are excluded from net credits. |
+| Released or expired | The hold ended without a charge. |
+| Matched tokens / Counted tokens | A match alone does not confirm delivery. Only counted tokens contribute to model charges. |
+| Net credits / Credits refunded | Net credits already reflect refunds. Check the original request month, even if the refund came later. Verified tools can also contribute to the total. |
+
+Expand **Usage details** for the Agent version, model and rate revision in effect at request time. The SDK can return the requested model name after checking a specific provider version. Use the report for pricing. Count uncached input, cached input and output once each. Reasoning tokens are already included in output. Supplier discounts do not change the quoted rate.
+
+For example, at illustrative rates of $0.15 per million uncached input tokens and $0.60 per million output tokens, 12 uncached input tokens and 2 output tokens cost $0.000003, or 0.003 preview credits at 1,000 credits per USD.
+
+A missing approval, exhausted limit or incomplete response can stop a call. If access fails, check the account, Agent version, model ID and API method first. If a call stays pending, report the version, model, method and UTC time through a private support channel. Keep credentials, request headers and prompt content out of the report.
 
 ## Migration
 
