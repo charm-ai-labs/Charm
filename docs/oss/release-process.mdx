@@ -8,12 +8,12 @@ The Python SDK package is published as `charmos` on PyPI.
 
 ## Release Flow
 
-1. Merge approved changes.
-2. Confirm required checks pass on `main`.
-3. Review the generated draft GitHub Release.
-4. Bump the package version in `pyproject.toml`.
-5. Publish to TestPyPI for a package dry run.
-6. Create and push a `vX.Y.Z` tag.
+1. Set a fresh release candidate version in `pyproject.toml` and `uv.lock`. Review release notes and the release label.
+2. Confirm required checks pass on the reviewed candidate commit.
+3. Publish that commit to TestPyPI. Verify a clean installation and test it in Staging with the matching Runner and migrations.
+4. After acceptance, merge the approved changes. Verify the deployed backend and database before releasing the stable SDK.
+5. Review the draft GitHub Release. Remove the candidate suffix in both files, verify the stable build on TestPyPI and confirm checks on `main`.
+6. Create and push a `vX.Y.Z` tag for the approved commit on `main`.
 7. Let GitHub Actions publish to PyPI from the tag.
 8. Publish the GitHub Release and update docs links if needed.
 
@@ -95,8 +95,8 @@ The `pypi` environment should require maintainer approval.
 
 Use TestPyPI before publishing a production package:
 
-1. Confirm the release branch is merged into `main`.
-2. Run the `Publish to TestPyPI` workflow manually.
+1. Record the reviewed commit SHA and package version. Use an approved release branch for the candidate and `main` for the stable dry run.
+2. Run the `Publish to TestPyPI` workflow manually on that ref. Verify the run SHA matches the recorded SHA before approving the environment.
 3. Confirm the workflow builds both package artifacts.
 4. Download the `testpypi-dist` artifact from that run into an empty folder. Set `ARTIFACT_DIR` to its extracted directory. Check out the same source revision.
 5. Install the exact tested wheel in a clean environment. Use TestPyPI only for this wheel. Compare its bytes with the workflow output before installing dependencies from PyPI.

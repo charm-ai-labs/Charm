@@ -834,6 +834,10 @@ class FlyIoBackend(ExecutionBackend):
                 if not machine or not _matches_workspace(machine, machine_id, volume_id, config.agent_id, user_id):
                     yield sse_pack("error", "Daemon workspace needs reconciliation")
                     return
+                # Do not boot a stale image before checking the pinned release.
+                if config.image and "@sha256:" in config.image and not _matches_image(machine, config.image):
+                    yield sse_pack("error", "Daemon image requires a verified release change")
+                    return
                 state = machine.get("state")
                 logger.info("[Fly.io] Existing machine %s is in state: %s", machine_id, state)
 
@@ -978,6 +982,20 @@ class FlyIoBackend(ExecutionBackend):
                     await observer("fly", self.app_name, machine_id, volume_id)
                 except Exception:
                     yield sse_pack("error", "Cannot verify daemon resource assignment")
+                    return
+            # Provisioning, health checks and the observer can all outlive a
+            # control request. Never dispatch with a superseded assignment.
+            if config.supabase_client is not None:
+                try:
+                    current_machine, current_volume, current_status = self._load_daemon_record(
+                        config.supabase_client, config.agent_id, user_id
+                    )
+                except RuntimeError:
+                    yield sse_pack("error", "Could not verify daemon record. Please retry.")
+                    return
+                if ((current_machine, current_volume) != (machine_id, volume_id)
+                        or current_status not in ("running", "started")):
+                    yield sse_pack("error", "Daemon assignment changed. Check the agent status before retrying.")
                     return
             # Dispatch the job and stream results back
             if config.env_vars.get("CHARM_ROLLBACK_SNAPSHOT_PATH"):

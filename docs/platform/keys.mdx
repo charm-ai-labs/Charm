@@ -160,10 +160,16 @@ tone = managed.sentiment("This is helpful.", operation=uuid4())
 ```
 
 Use a different UUID4 for each intended operation. Do not retry an uncertain
-operation with a new ID. A duplicate is refused. The trial records supplier
-attempts without deducting wallet credits. Results without a verifiable
-supplier identifier and units remain pending reconciliation. Examples require separate approval
-for each service and the exact page. These functions are unavailable in 0.6.1.
+operation with a new ID. A duplicate is refused. A shadow trial records attempts without deducting credits.
+A separately approved funded operation reserves its maximum cost. For Brave,
+Serper and Browserless the Runner must confirm delivery and an operator must
+match an independent supplier item before the hold expires. A late document
+can record a platform cost but cannot reopen an expired hold. A request ID
+alone cannot authorize payment.
+
+Each line above is a separate example. Run only the operation approved for
+your Agent and use the exact approved page for reads. These functions are
+unavailable in 0.6.1.
 
 ## Reading a usage preview
 

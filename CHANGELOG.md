@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-### 0.7.0rc1 candidate
+### 0.7.0rc2 candidate
+
+- Check the pinned image before waking a stopped Fly machine. Check the machine, disk and pause state again after startup and resource registration. If the assignment changes, the job stops before sending its input.
+- Add a single-operation hosted tool example. Distinguish preview usage from approved wallet holds and delayed supplier receipts. The SDK cannot enable a supplier or authorize a debit.
+- Test this candidate using the exact wheel from TestPyPI. Stable publication requires a separate version change, verified deployment and release tag.
+
+#### Included from the first candidate
 
 - Report the installed package version consistently in Python and in the CLI. Validate the manifest format independently. Existing `0.4.x` manifests need no version change. Detect the final release when upgrading from a release candidate.
 
