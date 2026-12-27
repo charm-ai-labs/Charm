@@ -39,6 +39,13 @@ A documentation-only commit can reuse the same runtime inputs. If publication st
 partway through, rerun **Build Runtime Images (Staging)** on `main` before promoting.
 A package tag alone does not redeploy Staging.
 
+The managed OpenClaw image pins the CLI and checks its model transport
+version and local Agent flags offline. When updating the pin in
+`docker/Dockerfile.openclaw`, verify both packages and run a two-turn
+streaming check in Staging before promotion. Check the usage for each turn
+and confirm that the second request includes the prior reply. Local CLI
+installations are managed separately.
+
 Production runtime publication is manual. After a main staging candidate passes, run
 **Build Runtime Images (Production)** on `main` with its full SDK commit SHA. The workflow
 requires that commit to belong to main, verifies image revision labels and MCP compatibility,

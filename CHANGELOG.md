@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Hosted runtime
+
+- Pin the managed OpenClaw CLI to 2026.12.21 and verify the matching model transport and required local agent flags during the image build. Local SDK installations are unchanged.
+
 ### 0.7.0rc2 candidate
 
 - Check the pinned image before waking a stopped Fly machine. Check the machine, disk and pause state again after startup and resource registration. If the assignment changes, the job stops before sending its input.

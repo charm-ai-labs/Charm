@@ -1,6 +1,18 @@
+import re
 from pathlib import Path
 
 import yaml
+
+
+def test_openclaw_runtime_uses_the_reviewed_cli_and_transport():
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "docker/Dockerfile.openclaw").read_text()
+    versions = re.findall(r"^RUN npm install -g openclaw@(\S+)$", text, re.M)
+    assert len(versions) == 1 and re.fullmatch(r"\d{4}\.\d+\.\d+(?:-\d+)?", versions[0])
+    assert f'cli.version !== "{versions[0]}"' in text
+    assert "@openclaw/ai/package.json" in text and "ai.version !== cli.version" in text
+    assert "RUN --network=none" in text and "openclaw agent --help" in text
+    assert "--local --agent --message --json" in text
 
 
 def test_production_runtime_publication_requires_manual_main_commit():
