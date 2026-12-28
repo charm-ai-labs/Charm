@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Hosted runtime
+
+- Pin the managed OpenClaw CLI to 2026.12.21 and verify the matching model transport and required local agent flags during the image build. Local SDK installations are unchanged.
+
+### 0.7.0rc2 candidate
+
+- Check the pinned image before waking a stopped Fly machine. Check the machine, disk and pause state again after startup and resource registration. If the assignment changes, the job stops before sending its input.
+- Add a single-operation hosted tool example. Distinguish preview usage from approved wallet holds and delayed supplier receipts. The SDK cannot enable a supplier or authorize a debit.
+- Test this candidate using the exact wheel from TestPyPI. Stable publication requires a separate version change, verified deployment and release tag.
+
+#### Included from the first candidate
+
+- Report the installed package version consistently in Python and in the CLI. Validate the manifest format independently. Existing `0.4.x` manifests need no version change. Detect the final release when upgrading from a release candidate.
+
+- Confirm the exact workspace before resuming a daemon. Respect manual pauses. Let the host record a managed execution without serializing the callback into an Agent.
+
+- Allow a managed OpenClaw draft to request the reviewed Terra, Sol or Astra IDs with a matching model and a separate foreground Responses approval. Existing defaults and personal credentials are unchanged. Hermes managed jobs still require a Chat Completions model.
+
+- Support stateless Responses calls and streaming on separately approved custom Staging routes. Add trial helpers for Brave Search, Serper, Browserless and JigsawStack. Hosted access and wallet settlement remain disabled by default.
+
+- Add opt-in Staging helpers for Tavily basic search and Firecrawl single-page reads with an approved Runner. No provider key is exposed to Agents.
+
+- Accept short-lived custom daemon job sessions in managed SDK requests. Keep the original session and UUID4 intact. Native engine tokens remain separate.
+
 - Allow managed foreground jobs in private daemon manifests for matching test Runners. Personal keys, unsupported images and conflicting native model settings remain blocked.
 
 - Verify daemon ownership and the mounted workspace before reuse or control. A missing or mismatched binding now blocks the operation until reviewed. Deploy the matching Runner for automatic low-balance pauses.

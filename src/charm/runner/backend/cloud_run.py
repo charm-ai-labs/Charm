@@ -6,6 +6,7 @@ import hashlib
 import logging
 import os
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any, AsyncGenerator, Dict
@@ -274,7 +275,7 @@ class CloudRunBackend(ExecutionBackend):
                 return
 
             execution_name = operation.metadata.name
-            self._executions[config.run_id] = execution_name
+            await self._record_execution(config, job_name, execution_name)
             execution_id = execution_name.split("/")[-1]
             logger.info(f"[CloudRun] Tailing logs for execution: {execution_name}")
 
@@ -436,6 +437,27 @@ class CloudRunBackend(ExecutionBackend):
                     await self.cleanup(job_name)
                 else:
                     logger.info(f"[CloudRun] Keeping job for reuse: {job_name}")
+
+    async def _record_execution(self, config: RunConfig, job_name: str, execution_name: str) -> None:
+        if config.resource_observer is not None and not re.fullmatch(
+            re.escape(job_name) + r"/executions/[a-z][a-z0-9-]{0,62}", execution_name
+        ):
+            raise ValueError("Unexpected execution resource")
+        self._executions[config.run_id] = execution_name
+        if config.resource_observer is not None:
+            try:
+                if not self.project_id:
+                    raise ValueError("Missing execution project")
+                await config.resource_observer("gcp", self.project_id, execution_name, None)
+            except (Exception, asyncio.CancelledError):
+                # Cancel only the execution just returned by this job. Never
+                # delete the reusable job or restart a lost dispatch.
+                try:
+                    if not await self.cancel(config.run_id):
+                        raise RuntimeError()
+                except Exception:
+                    logger.error("Cloud execution cancellation needs reconciliation")
+                raise
 
     async def cancel(self, run_id: str) -> bool:
         execution_name = self._executions.get(run_id)

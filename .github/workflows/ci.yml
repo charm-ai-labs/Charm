@@ -92,6 +92,37 @@ jobs:
           python -m build
           python -m twine check dist/*
 
+      - name: Verify installed wheel and CLI in a clean environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/sdk-verify"
+          source "$RUNNER_TEMP/sdk-verify/bin/activate"
+          python -m pip install dist/*.whl
+          python -m pip check
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          import charm
+          from charm.cli.commands.validate import CHARM_SDK_VERSION
+          from charm.contracts.uac import is_compatible
+
+          release = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          assert release == charm.__version__ == CHARM_SDK_VERSION
+          assert is_compatible("0.4.2", release)
+          PY
+          COLUMNS=160 NO_COLOR=1 charm push --help > "$RUNNER_TEMP/charm-help"
+          python - "$RUNNER_TEMP/charm-help" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          # Rich can style the two dashes separately even with NO_COLOR set.
+          help_text = re.sub(r"\x1b\[[0-9;]*m", "", Path(sys.argv[1]).read_text())
+          for option in ("--draft", "--release-notes"):
+              if option not in help_text:
+                  raise SystemExit(f"Installed CLI missing {option}")
+          PY
+
   docs-validation:
     name: docs-validation
     runs-on: ubuntu-latest

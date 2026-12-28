@@ -154,3 +154,33 @@ def test_mcp_manifest_requires_explicit_tools_and_rejects_retired_token_mode():
                   {"mode": "tokens", "providers": [{"name": "github", "tools": ["get-repository"]}]}):
         with pytest.raises(ValidationError):
             AuthConfig(**value)
+
+
+def test_observer_remains_on_host_and_cancels_only_own_execution():
+    from unittest.mock import AsyncMock
+
+    import pytest
+
+    from charm.runner.backend.cloud_run import CloudRunBackend
+
+    backend = object.__new__(CloudRunBackend)
+    backend.project_id = "example"
+    backend._executions = {}
+    backend.cancel = AsyncMock(return_value=True)
+    cfg = config()
+    observe = AsyncMock()
+    cfg.resource_observer = observe
+    assert "resource_observer" not in cfg.model_dump()
+    job = "projects/example/locations/us-central1/jobs/chat"
+    name = job + "/executions/chat-123"
+    for invalid in [job, name + "/other", name.replace("example", "elsewhere")]:
+        with pytest.raises(ValueError):
+            asyncio.run(backend._record_execution(cfg, job, invalid))
+    backend.cancel.assert_not_called()
+    observe.assert_not_called()
+    observe.side_effect = RuntimeError("unavailable")
+    with pytest.raises(RuntimeError):
+        asyncio.run(backend._record_execution(cfg, job, name))
+    observe.assert_awaited_once_with("gcp", "example", name, None)
+    backend.cancel.assert_awaited_once_with(cfg.run_id)
+    assert backend._executions == {cfg.run_id: name}

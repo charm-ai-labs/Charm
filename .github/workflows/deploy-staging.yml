@@ -6,7 +6,17 @@ on:
       - main
     paths:
       - 'src/**'
-      - 'docker/Dockerfile*'
+      - 'docker/**'
+      - 'pyproject.toml'
+      - '.github/workflows/deploy-staging.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-images-staging
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: charm-cloud-runner
@@ -15,9 +25,12 @@ env:
 
 jobs:
   build-runtimes:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - id: "auth"
         uses: "google-github-actions/auth@v3"
@@ -30,23 +43,24 @@ jobs:
       - name: "Configure Docker"
         run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
 
-      - name: "Build & Push Base Image"
+      - name: Build and push a matched runtime set
         run: |
-          docker build -f docker/Dockerfile.base -t ucmind/charm-base:latest .
-          docker tag ucmind/charm-base:latest ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-base:staging
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-base:staging
+          set -euo pipefail
+          prefix="$REGION-docker.pkg.dev/$PROJECT_ID/$REPO_NAME"
+          inputs=$(git ls-tree HEAD -- src docker pyproject.toml | sha256sum | cut -d' ' -f1)
+          for runtime in base langchain crewai openclaw; do
+            image="$prefix/runner-$runtime:staging"
+            args=(--label "org.opencontainers.image.revision=$GITHUB_SHA")
+            if [[ "$runtime" != base ]]; then
+              args+=(--build-arg "BASE_IMAGE=$prefix/runner-base:staging")
+            fi
+            docker build "${args[@]}" \
+              --label "io.charmos.runtime.inputs=$inputs" -f "docker/Dockerfile.$runtime" -t "$image" .
+            docker push "$image"
+          done
 
-      - name: "Build & Push LangChain Image"
-        run: |
-          docker build -f docker/Dockerfile.langchain -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-langchain:staging .
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-langchain:staging
-
-      - name: "Build & Push CrewAI Image"
-        run: |
-          docker build -f docker/Dockerfile.crewai -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-crewai:staging .
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-crewai:staging
-
-      - name: "Build & Push OpenClaw Image"
-        run: |
-          docker build -f docker/Dockerfile.openclaw -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-openclaw:staging .
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/runner-openclaw:staging
+  notify-runner:
+    needs: build-runtimes
+    uses: ./.github/workflows/trigger-runner.yml
+    secrets:
+      SDK_PAT_TOKEN: ${{ secrets.SDK_PAT_TOKEN }}

@@ -8,12 +8,12 @@ The Python SDK package is published as `charmos` on PyPI.
 
 ## Release Flow
 
-1. Merge approved changes.
-2. Confirm required checks pass on `main`.
-3. Review the generated draft GitHub Release.
-4. Bump the package version in `pyproject.toml`.
-5. Publish to TestPyPI for a package dry run.
-6. Create and push a `vX.Y.Z` tag.
+1. Set a fresh release candidate version in `pyproject.toml` and `uv.lock`. Review release notes and the release label.
+2. Confirm required checks pass on the reviewed candidate commit.
+3. Publish that commit to TestPyPI. Verify a clean installation and test it in Staging with the matching Runner and migrations.
+4. After acceptance, merge the approved changes. Verify the deployed backend and database before releasing the stable SDK.
+5. Review the draft GitHub Release. Remove the candidate suffix in both files, verify the stable build on TestPyPI and confirm checks on `main`.
+6. Create and push a `vX.Y.Z` tag for the approved commit on `main`.
 7. Let GitHub Actions publish to PyPI from the tag.
 8. Publish the GitHub Release and update docs links if needed.
 
@@ -33,12 +33,27 @@ The Python SDK package is published as `charmos` on PyPI.
 
 The Core CI workflow builds the base, LangChain, CrewAI, and OpenClaw images so adapter-specific build failures are visible before a release. Publishing the SDK package to PyPI, publishing runtime images, and deploying the Runner API and Interactive Worker are separate workflows. Verify the runtime image build and the Runner deployment results separately when a change crosses these boundaries.
 
+Staging builds all four images before notifying the Runner. Each image records the SDK
+revision and a fingerprint of the tracked `src`, `docker` and `pyproject.toml` inputs.
+A documentation-only commit can reuse the same runtime inputs. If publication stops
+partway through, rerun **Build Runtime Images (Staging)** on `main` before promoting.
+A package tag alone does not redeploy Staging.
+
+The managed OpenClaw image pins the CLI and checks its model transport
+version and local Agent flags offline. When updating the pin in
+`docker/Dockerfile.openclaw`, verify both packages and run a two-turn
+streaming check in Staging before promotion. Check the usage for each turn
+and confirm that the second request includes the prior reply. Local CLI
+installations are managed separately.
+
 Production runtime publication is manual. After a main staging candidate passes, run
 **Build Runtime Images (Production)** on `main` with its full SDK commit SHA. The workflow
-requires that commit to belong to main, verifies image revision labels and MCP compatibility,
+requires that commit to belong to main, verifies the SDK revision, the fingerprint of
+`src`, `docker` and `pyproject.toml`, and MCP compatibility before pushing each image,
 and uses `sha-<sdk_sha>` tags without replacing mutable production tags. Adapter images
 use the corresponding base image from that SDK build. Production Runner deployment resolves
-and pins all four runtime image digests before updating either service. A Core merge alone
+and pins all four runtime image digests and checks their input labels against the staging
+manifest before updating either service. A Core merge alone
 therefore does not change the production runtime images. Existing matching tags are reused;
 create a new reviewed SDK commit when a rebuild with changed dependencies is required.
 
@@ -95,22 +110,33 @@ The `pypi` environment should require maintainer approval.
 
 Use TestPyPI before publishing a production package:
 
-1. Confirm the release branch is merged into `main`.
-2. Run the `Publish to TestPyPI` workflow manually.
+1. Record the reviewed commit SHA and package version. Use an approved release branch for the candidate and `main` for the stable dry run.
+2. Run the `Publish to TestPyPI` workflow manually on that ref. Verify the run SHA matches the recorded SHA before approving the environment.
 3. Confirm the workflow builds both package artifacts.
-4. Confirm the package appears on TestPyPI.
-5. Install from TestPyPI in a clean virtual environment:
+4. Download the `testpypi-dist` artifact from that run into an empty folder. Set `ARTIFACT_DIR` to its extracted directory. Check out the same source revision.
+5. Install the exact tested wheel in a clean environment. Use TestPyPI only for this wheel. Compare its bytes with the workflow output before installing dependencies from PyPI.
 
 ```bash
+set -eu
 python -m venv .venv-testpypi
 source .venv-testpypi/bin/activate
-python -m pip install --upgrade pip
-python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ charmos
-charm --help
+version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+wheel_dir=$(mktemp -d)
+python -m pip --isolated download --no-deps --only-binary=:all: --no-cache-dir \
+  --index-url https://test.pypi.org/simple/ --dest "$wheel_dir" "charmos==$version"
+wheel="$wheel_dir/charmos-$version-py3-none-any.whl"
+cmp "$wheel" "${ARTIFACT_DIR:?}/$(basename "$wheel")"
+python -m pip --isolated install --index-url https://pypi.org/simple/ "$wheel"
+python -m pip check
+python -c 'import charm, sys; assert charm.__version__ == sys.argv[1]' "$version"
+charm --version
+charm push --help
 ```
 
-TestPyPI is allowed to skip already-published files for the same version.
-If you need a fully fresh dry run, bump to the next release candidate version before testing.
+Confirm both `--draft` and `--release-notes` are present. Stop if a file differs.
+Use a fresh candidate version for changed files. Before tagging a stable
+release, remove the prerelease suffix in the package and lock file and
+repeat the dry run for that exact stable version.
 
 ## Production PyPI Release
 

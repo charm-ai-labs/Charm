@@ -11,7 +11,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y nodejs
 
-RUN npm install -g openclaw@latest
+# Build both registries with the CLI and model transport tested together.
+RUN npm install -g openclaw@2026.12.21
+RUN --network=none set -eu; \
+    root="$(npm root -g)/openclaw"; \
+    node -e 'const root = process.argv[1]; const cli = require(root + "/package.json"); const ai = require(root + "/node_modules/@openclaw/ai/package.json"); if (cli.version !== "2026.12.21" || ai.version !== cli.version) process.exit(1)' "$root"; \
+    openclaw agent --help > /tmp/charm-agent-help; \
+    for flag in --local --agent --message --json; do grep -Fq -- "$flag" /tmp/charm-agent-help; done
 
 RUN mkdir -p /charm_cache/skills && chmod 777 /charm_cache/skills \
     && mkdir -p /root/.openclaw/workspace && chmod 777 /root/.openclaw

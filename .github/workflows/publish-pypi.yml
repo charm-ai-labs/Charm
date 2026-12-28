@@ -17,6 +17,9 @@ jobs:
     environment: pypi
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -38,6 +41,15 @@ jobs:
             echo "Production PyPI publishing must run from a tag like v${PACKAGE_VERSION}."
             exit 1
           fi
+
+          if [[ ! "$PACKAGE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Only a stable X.Y.Z release can be published to PyPI."
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "The release commit must already be merged into main."
+            exit 1
+          }
 
           EXPECTED_TAG="v${PACKAGE_VERSION}"
           if [[ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]]; then

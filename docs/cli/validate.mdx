@@ -17,6 +17,10 @@ If no path is provided, Charm validates the current directory.
 charm validate .
 ```
 
+The version line shows the manifest format and the installed SDK separately.
+Keep the top-level `version` in the supported `0.4.x` series when upgrading
+the SDK. Use `persona.version` for your Agent release.
+
 ## What It Checks
 
 Validation catches common project issues, including:

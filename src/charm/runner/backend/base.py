@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
-from typing import Any, AsyncGenerator, Dict, Optional
+from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+ResourceObserver = Callable[[str, str, str, str | None], Awaitable[None]]
 
 
 class RunConfig(BaseModel):
@@ -22,6 +24,8 @@ class RunConfig(BaseModel):
     lifecycle: str = "serverless"
     timeout_seconds: Optional[int] = None
     supabase_client: Optional[Any] = None
+    # Trusted host callback. Never serialize operator metadata into a workload.
+    resource_observer: Optional[ResourceObserver] = Field(default=None, exclude=True, repr=False)
 
 
 class ExecutionBackend(ABC):

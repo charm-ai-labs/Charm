@@ -1,17 +1,17 @@
 name: Trigger Runner Deploy
 
 on:
-    push:
-        branches:
-            - main
-        tags:
-            - 'v*'
-        paths:
-            - 'src/**'
-            - 'docker/Dockerfile*'
+    workflow_call:
+        secrets:
+            SDK_PAT_TOKEN:
+                required: true
+
+permissions:
+    contents: read
 
 jobs:
     notify-runner:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         steps:
             - name: Trigger Runner Workflow
@@ -20,4 +20,4 @@ jobs:
                   token: ${{ secrets.SDK_PAT_TOKEN }}
                   repository: charm-ai-labs/charm-cloud-runner
                   event-type: sdk_updated
-                  client-payload: '{"ref": "${{ github.ref_name }}"}'
+                  client-payload: '{"ref": "main", "sdk_sha": "${{ github.sha }}"}'

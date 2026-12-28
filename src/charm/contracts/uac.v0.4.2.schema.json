@@ -754,7 +754,7 @@
       "$ref": "#/$defs/RuntimeConfig"
     },
     "version": {
-      "description": "Contract version (Compatible with 0.4.x SDK)",
+      "description": "Manifest format version (0.4.x), independent of the SDK release",
       "pattern": "^0\\.4(\\.\\d+)?$",
       "title": "Version",
       "type": "string"

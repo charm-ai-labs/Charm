@@ -259,6 +259,7 @@ Keep the top-level Agent `id` stable across releases. Change `persona.version` f
 |Runtime| adapter.type| String | Installed adapter, for example custom, openclaw or hermes. |
 | |adapter.entry_point| String| Python path (module:obj). Optional for openclaw.|
 | |adapter.environment_variables |Object |Map of 'models' and 'tools' requiring Env keys (e.g., OPENAI_API_KEY).|
+| |managed_model |String |Optional exact model ID for the [managed model preview](/platform/keys#managed-model-preview). Omit personal model and tool keys. OpenClaw also requires the same ID in `runtime.config.model`.|
 | |config |Object |Engine-specific configuration (e.g. OpenClaw system_prompt, model).|
 | |skills |List |List of MCP Skills to mount.|
 | |custom_image |String |Custom Docker image URI for the runtime environment.|

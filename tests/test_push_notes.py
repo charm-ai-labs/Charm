@@ -34,6 +34,7 @@ def test_push_notes_are_separate_from_runtime(tmp_path, monkeypatch, flag, expec
     monkeypatch.setattr(push.httpx, "put", Mock(return_value=Mock(status_code=200)))
     push.push_command(str(tmp_path), False, None, True, flag, False)
     payload = post.call_args.kwargs["json"]
+    assert payload["draft"] is True
     assert payload["release_notes"] == expected
     assert "release_notes" not in payload["metadata"]["uac"]
     assert yaml.safe_load(path.read_text()) == manifest
