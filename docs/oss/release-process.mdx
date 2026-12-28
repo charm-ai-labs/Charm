@@ -48,10 +48,12 @@ installations are managed separately.
 
 Production runtime publication is manual. After a main staging candidate passes, run
 **Build Runtime Images (Production)** on `main` with its full SDK commit SHA. The workflow
-requires that commit to belong to main, verifies image revision labels and MCP compatibility,
+requires that commit to belong to main, verifies the SDK revision, the fingerprint of
+`src`, `docker` and `pyproject.toml`, and MCP compatibility before pushing each image,
 and uses `sha-<sdk_sha>` tags without replacing mutable production tags. Adapter images
 use the corresponding base image from that SDK build. Production Runner deployment resolves
-and pins all four runtime image digests before updating either service. A Core merge alone
+and pins all four runtime image digests and checks their input labels against the staging
+manifest before updating either service. A Core merge alone
 therefore does not change the production runtime images. Existing matching tags are reused;
 create a new reviewed SDK commit when a rebuild with changed dependencies is required.
 

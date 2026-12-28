@@ -28,6 +28,12 @@ def test_production_runtime_publication_requires_manual_main_commit():
     assert 'runner-$runtime:sha-$SDK_SHA' in run
     assert 'org.opencontainers.image.revision' in run
     assert 'http_client' in run
+    assert 'git ls-tree HEAD -- src docker pyproject.toml' in run
+    assert 'io.charmos.runtime.inputs=$inputs' in run
+    assert run.count('docker build "${labels[@]}"') == 2
+    guard = run.index('"$actual_inputs" != "$inputs"')
+    assert run.index('docker pull "$image"') < guard < run.index('docker push "$image"')
+    assert run.index('http_client') < run.index('docker push "$image"')
     assert ':prod' not in run and ':latest' not in run
     for adapter in ("langchain", "crewai", "openclaw"):
         text = (root / f"docker/Dockerfile.{adapter}").read_text()

@@ -74,23 +74,33 @@ jobs:
               run: |
                   set -euo pipefail
                   prefix="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}"
+                  inputs=$(git ls-tree HEAD -- src docker pyproject.toml | sha256sum | cut -d' ' -f1)
+                  labels=(--label "org.opencontainers.image.revision=$SDK_SHA" --label "io.charmos.runtime.inputs=$inputs")
                   for runtime in base langchain crewai openclaw; do
                       image="$prefix/runner-$runtime:sha-$SDK_SHA"
+                      publish=false
                       if gcloud artifacts docker images describe "$image" --format=json > "$RUNNER_TEMP/runtime-image.json" 2>/dev/null; then
                           docker pull "$image"
                       else
                           if [[ "$runtime" == base ]]; then
-                              docker build --label "org.opencontainers.image.revision=$SDK_SHA" -f docker/Dockerfile.base -t "$image" .
+                              docker build "${labels[@]}" -f docker/Dockerfile.base -t "$image" .
                           else
-                              docker build --label "org.opencontainers.image.revision=$SDK_SHA" \
+                              docker build "${labels[@]}" \
                                   --build-arg "BASE_IMAGE=$prefix/runner-base:sha-$SDK_SHA" \
                                   -f "docker/Dockerfile.$runtime" -t "$image" .
                           fi
-                          docker push "$image"
+                          publish=true
                       fi
                       actual=$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
-                      [[ "$actual" == "$SDK_SHA" ]]
+                      actual_inputs=$(docker image inspect "$image" --format '{{ index .Config.Labels "io.charmos.runtime.inputs" }}')
+                      if [[ "$actual" != "$SDK_SHA" || "$actual_inputs" != "$inputs" ]]; then
+                          echo "::error::Runtime source mismatch for $runtime"
+                          exit 1
+                      fi
                       docker run --rm "$image" python -c 'from mcp import ClientSession; from mcp.client.streamable_http import streamable_http_client; import inspect; assert "http_client" in inspect.signature(streamable_http_client).parameters'
+                      if [[ "$publish" == true ]]; then
+                          docker push "$image"
+                      fi
                       if [[ "$runtime" == base && "$PUBLISH_COMMUNITY" == true ]]; then
                           digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
                           [[ "$digest" == "$prefix/runner-base@"* && "${digest##*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
